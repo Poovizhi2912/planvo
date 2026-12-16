@@ -1,6 +1,6 @@
 import * as THREE from 'three'
-import type { Opening, Wall } from '../model/types'
-import { wallAngle } from './math'
+import type { Opening, Shape, Wall } from '../model/types'
+import { distance, wallAngle } from './math'
 
 export interface WallSegment3D {
   wallId: string
@@ -111,4 +111,33 @@ export function buildWallSegments(
 export function roomLoopCornerPad(wall: Wall, segmentCount: number): number {
   if (!wall.roomId || segmentCount !== 1) return 0
   return wall.thickness
+}
+
+const ROOM_EDGE_MATCH_TOL = 0.05
+
+/** Room perimeter walls in footprint edge order (for tree nesting and room moves). */
+export function orderedRoomLoopWalls(shape: Shape, walls: Wall[]): Wall[] {
+  const loop = walls.filter((w) => w.roomId === shape.id)
+  if (loop.length === 0 || shape.points.length < 3) return loop
+
+  const ordered: Wall[] = []
+  const used = new Set<string>()
+
+  for (let i = 0; i < shape.points.length; i++) {
+    const a = shape.points[i]
+    const b = shape.points[(i + 1) % shape.points.length]
+    const match = loop.find((w) => {
+      if (used.has(w.id)) return false
+      return (
+        (distance(w.start, a) < ROOM_EDGE_MATCH_TOL && distance(w.end, b) < ROOM_EDGE_MATCH_TOL) ||
+        (distance(w.start, b) < ROOM_EDGE_MATCH_TOL && distance(w.end, a) < ROOM_EDGE_MATCH_TOL)
+      )
+    })
+    if (match) {
+      ordered.push(match)
+      used.add(match.id)
+    }
+  }
+
+  return ordered.length > 0 ? ordered : loop
 }

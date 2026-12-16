@@ -39,9 +39,9 @@ export function RoomShapesPanel() {
   const close = useUiStore((s) => s.closeRoomShapes)
   const units = useSceneStore((s) => s.document.units)
 
-  if (planTool !== 'room' || !open || !presetId) return null
+  if (planTool !== 'room' || !open) return null
 
-  const active = roomShapePreset(presetId)
+  const active = presetId ? roomShapePreset(presetId) : null
 
   return (
     <div className="room-shapes-panel" role="dialog" aria-label="Room shapes">
@@ -73,10 +73,12 @@ export function RoomShapesPanel() {
         })}
       </div>
 
-      <div className="room-shapes-foot">
-        <span>Default wall</span>
-        <strong>{formatSpan(active.width, active.depth, units)}</strong>
-      </div>
+      {active && (
+        <div className="room-shapes-foot">
+          <span>Default wall</span>
+          <strong>{formatSpan(active.width, active.depth, units)}</strong>
+        </div>
+      )}
     </div>
   )
 }

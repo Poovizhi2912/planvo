@@ -83,14 +83,14 @@ export const useUiStore = create<UiStore>((set) => ({
   setPlanTool: (tool) =>
     set((s) => ({
       planTool: tool,
-      roomShapesOpen: tool === 'room',
-      roomShapePreset: tool === 'room' ? (s.roomShapePreset ?? 'square') : s.roomShapePreset,
+      roomShapesOpen: tool === 'room' && s.roomShapePreset == null,
+      roomShapePreset: s.roomShapePreset,
     })),
   setCursorWorld: (p) => set({ cursorWorld: p }),
   setZoomPercent: (z) => set({ zoomPercent: z }),
   setRoomDraftCount: (n) => set({ roomDraftCount: n }),
   signalFinishRoom: () => set((s) => ({ finishRoomSignal: s.finishRoomSignal + 1 })),
   signalCancelDraw: () => set((s) => ({ cancelDrawSignal: s.cancelDrawSignal + 1 })),
-  setRoomShapePreset: (id) => set({ roomShapePreset: id, roomShapesOpen: true }),
+  setRoomShapePreset: (id) => set({ roomShapePreset: id, roomShapesOpen: false }),
   closeRoomShapes: () => set({ roomShapesOpen: false, roomShapePreset: null }),
 }))

@@ -263,10 +263,12 @@ export const useSceneStore = create<SceneStore>((set, get) => {
           kind: 'room',
           extrudeHeight: 0.08,
         })
+        let wallIndex = 0
         for (let i = 0; i < room.points.length; i++) {
           const start = room.points[i]
           const end = room.points[(i + 1) % room.points.length]
           if (Math.hypot(end.x - start.x, end.y - start.y) < 0.05) continue
+          wallIndex += 1
           doc.walls.push({
             id: uuidv4(),
             levelId: room.levelId,
@@ -274,7 +276,7 @@ export const useSceneStore = create<SceneStore>((set, get) => {
             end: { ...end },
             thickness: room.wallThickness,
             height: room.wallHeight,
-            name: room.name,
+            name: `Wall ${wallIndex}`,
             roomId: shapeId,
           })
         }

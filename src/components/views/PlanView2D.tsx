@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
 import { formatLength, metersToDisplay, unitLabel } from '../../model/units'
 import { distance as dist2, midpoint as mid2, projectOntoSegment } from '../../geometry/math'
-import type { ElementKind, Vec2, Wall } from '../../model/types'
+import type { ElementKind, SceneDocument, Vec2, Wall } from '../../model/types'
 import { useSceneStore, isSelected, getLevel } from '../../store/sceneStore'
 import { useUiStore, type PlanTool } from '../../store/uiStore'
 import {
@@ -10,6 +10,7 @@ import {
   doorSwingArcPath,
 } from '../../geometry/openings'
 import { DEFAULT_ROOM_WALL_THICKNESS, placeRoomShape } from '../../geometry/roomShapes'
+import { orderedRoomLoopWalls } from '../../geometry/walls'
 import { applySnap, nearPoint, pointerToWorld } from './planCoords'
 import {
   PlanDraftDimensionBar,
@@ -71,11 +72,13 @@ const emptyPreview = (): EditPreview => ({
 })
 
 function loopWallPreview(
-  walls: Wall[],
+  document: SceneDocument,
   shapeId: string,
   points: Vec2[],
 ): EditPreview['walls'] {
-  const loop = walls.filter((wall) => wall.roomId === shapeId)
+  const shape = document.shapes.find((s) => s.id === shapeId)
+  if (!shape) return {}
+  const loop = orderedRoomLoopWalls(shape, document.walls)
   if (loop.length !== points.length) return {}
   const next: EditPreview['walls'] = {}
   for (let i = 0; i < points.length; i++) {
@@ -199,7 +202,6 @@ export function PlanView2D() {
   const toggleSelect = useSceneStore((s) => s.toggleSelect)
   const clearSelection = useSceneStore((s) => s.clearSelection)
   const addWall = useSceneStore((s) => s.addWall)
-  const addShape = useSceneStore((s) => s.addShape)
   const addRoomLoop = useSceneStore((s) => s.addRoomLoop)
   const addStructuralMember = useSceneStore((s) => s.addStructuralMember)
   const addStair = useSceneStore((s) => s.addStair)
@@ -217,7 +219,6 @@ export function PlanView2D() {
   const finishRoomSignal = useUiStore((s) => s.finishRoomSignal)
   const cancelDrawSignal = useUiStore((s) => s.cancelDrawSignal)
   const roomShapePreset = useUiStore((s) => s.roomShapePreset)
-  const roomShapesOpen = useUiStore((s) => s.roomShapesOpen)
   const cursorWorld = useUiStore((s) => s.cursorWorld)
   const setRoomDraftCount = useUiStore((s) => s.setRoomDraftCount)
   const setCursorWorld = useUiStore((s) => s.setCursorWorld)
@@ -370,19 +371,18 @@ export function PlanView2D() {
   }, [historyNonce, syncDraftAfterHistory])
 
   const finishRoom = useCallback(() => {
-    if (roomPoints.length < 3) return
+    if (roomPoints.length < 3 || !level) return
     const n =
-      document.shapes.filter((s) => s.levelId === activeLevelId).length + 1
-    const id = addShape({
+      document.shapes.filter((s) => s.levelId === activeLevelId && s.kind === 'room').length + 1
+    addRoomLoop({
       levelId: activeLevelId,
       points: [...roomPoints],
       name: `Room ${n}`,
-      kind: 'room',
-      extrudeHeight: 0.06,
+      wallThickness: DEFAULT_ROOM_WALL_THICKNESS,
+      wallHeight: level.height,
     })
-    select([{ id, kind: 'shape' }])
     setRoomPoints([])
-  }, [roomPoints, document.shapes, activeLevelId, addShape, select])
+  }, [roomPoints, document.shapes, activeLevelId, level, addRoomLoop])
 
   const previewDraftEnd = useCallback(
     (end: Vec2) => {
@@ -483,7 +483,7 @@ export function PlanView2D() {
         const shape = doc.shapes.find((s) => s.id === id)
         if (!shape) continue
         shape.points = patch.points
-        const loop = doc.walls.filter((w) => w.roomId === shape.id)
+        const loop = orderedRoomLoopWalls(shape, doc.walls)
         if (loop.length !== patch.points.length) continue
         for (let i = 0; i < patch.points.length; i++) {
           const start = patch.points[i]
@@ -733,7 +733,7 @@ export function PlanView2D() {
 
     if (planTool === 'room') {
       e.stopPropagation()
-      if (roomShapesOpen && roomShapePreset && level) {
+      if (roomShapePreset && level) {
         const n =
           document.shapes.filter((s) => s.levelId === activeLevelId && s.kind === 'room').length +
           1
@@ -934,7 +934,7 @@ export function PlanView2D() {
       setPreview({
         ...previewRef.current,
         shapes: { ...previewRef.current.shapes, [d.shapeId]: { points } },
-        walls: { ...previewRef.current.walls, ...loopWallPreview(document.walls, d.shapeId, points) },
+        walls: { ...previewRef.current.walls, ...loopWallPreview(document, d.shapeId, points) },
       })
       return
     }
@@ -958,7 +958,7 @@ export function PlanView2D() {
       setPreview({
         ...previewRef.current,
         shapes: { ...previewRef.current.shapes, [d.shapeId]: { points } },
-        walls: { ...previewRef.current.walls, ...loopWallPreview(document.walls, d.shapeId, points) },
+        walls: { ...previewRef.current.walls, ...loopWallPreview(document, d.shapeId, points) },
       })
       return
     }
@@ -1530,7 +1530,7 @@ export function PlanView2D() {
           )
         })}
 
-        {planTool === 'room' && roomShapesOpen && roomShapePreset && cursorWorld && (
+        {planTool === 'room' && roomShapePreset && cursorWorld && (
           <polygon
             pointerEvents="none"
             points={placeRoomShape(roomShapePreset, cursorWorld)

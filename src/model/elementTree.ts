@@ -1,3 +1,4 @@
+import { orderedRoomLoopWalls } from '../geometry/walls'
 import type {
   Opening,
   SceneDocument,
@@ -87,9 +88,9 @@ export function buildLevelElementTree(
   let looseWallIndex = 0
 
   for (const shape of roomShapes) {
-    const roomWalls = walls.filter((w) => w.roomId === shape.id)
+    const roomWalls = orderedRoomLoopWalls(shape, walls)
     roomWalls.forEach((w) => assignedWallIds.add(w.id))
-    const wallChildren = roomWalls.map((w) => wallNode(w, looseWallIndex++, openingsByWall))
+    const wallChildren = roomWalls.map((w, index) => wallNode(w, index, openingsByWall))
     nodes.push({
       id: `shape-${shape.id}`,
       ref: { id: shape.id, kind: 'shape' },
