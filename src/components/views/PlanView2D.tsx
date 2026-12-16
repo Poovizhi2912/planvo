@@ -378,6 +378,7 @@ export function PlanView2D() {
       points: [...roomPoints],
       name: `Room ${n}`,
       kind: 'room',
+      extrudeHeight: 0.06,
     })
     select([{ id, kind: 'shape' }])
     setRoomPoints([])

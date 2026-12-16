@@ -10,6 +10,7 @@ import {
 import * as THREE from 'three'
 import { useSceneStore, isSelected } from '../../store/sceneStore'
 import { useUiStore } from '../../store/uiStore'
+import { createFootprintGeometry } from '../../geometry/footprint'
 import { buildWallSegments, roomLoopCornerPad } from '../../geometry/walls'
 import type { Shape, Wall } from '../../model/types'
 import { assignPickMetadata, createSceneEventManager, setNonPickable } from './sceneEvents'
@@ -112,18 +113,10 @@ function ShapeMesh({
   const selection = useSceneStore((s) => s.selection)
   const selected = isSelected(selection, shape.id, 'shape')
 
-  const geom = useMemo(() => {
-    const s = new THREE.Shape()
-    if (shape.points.length < 3) return null
-    s.moveTo(shape.points[0].x, shape.points[0].y)
-    for (let i = 1; i < shape.points.length; i++) s.lineTo(shape.points[i].x, shape.points[i].y)
-    s.closePath()
-    const depth = Math.max(0.02, shape.extrudeHeight ?? 0.06)
-    const g = new THREE.ExtrudeGeometry(s, { depth, bevelEnabled: false })
-    g.rotateX(-Math.PI / 2)
-    g.translate(0, elevation, 0)
-    return g
-  }, [shape, elevation])
+  const geom = useMemo(
+    () => createFootprintGeometry(shape.points, shape.extrudeHeight ?? 0.06, elevation),
+    [shape, elevation],
+  )
 
   if (!geom) return null
 
@@ -136,13 +129,13 @@ function ShapeMesh({
       onClick={onPick}
     >
       <meshStandardMaterial
-        color={selected ? 0x60a5fa : 0xe8e4dc}
-        transparent
-        opacity={0.72}
-        depthWrite={false}
+        color={selected ? 0x93c5fd : shape.kind === 'zone' ? 0xe8e4dc : 0xcfc8bc}
+        transparent={shape.kind === 'zone'}
+        opacity={shape.kind === 'zone' ? 0.72 : 1}
+        roughness={0.92}
         polygonOffset
-        polygonOffsetFactor={-1}
-        polygonOffsetUnits={-1}
+        polygonOffsetFactor={1}
+        polygonOffsetUnits={1}
         clippingPlanes={clipPlane ? [clipPlane] : []}
       />
     </mesh>
@@ -167,17 +160,10 @@ function RoofMesh({
   const selection = useSceneStore((s) => s.selection)
   const selected = isSelected(selection, roofId, 'roof')
 
-  const geom = useMemo(() => {
-    if (points.length < 3) return null
-    const shape = new THREE.Shape()
-    shape.moveTo(points[0].x, points[0].y)
-    for (let i = 1; i < points.length; i++) shape.lineTo(points[i].x, points[i].y)
-    shape.closePath()
-    const g = new THREE.ExtrudeGeometry(shape, { depth: thickness, bevelEnabled: false })
-    g.rotateX(-Math.PI / 2)
-    g.translate(0, y, 0)
-    return g
-  }, [points, y, thickness])
+  const geom = useMemo(
+    () => createFootprintGeometry(points, thickness, y),
+    [points, y, thickness],
+  )
 
   if (!geom) return null
 

@@ -2,6 +2,7 @@ import * as THREE from 'three'
 import { GLTFExporter } from 'three/addons/exporters/GLTFExporter.js'
 import type { SceneDocument } from '../model/types'
 import { getLevel } from '../store/sceneStore'
+import { createFootprintGeometry } from '../geometry/footprint'
 import { buildWallSegments, roomLoopCornerPad } from '../geometry/walls'
 import { polygonArea } from '../geometry/math'
 
@@ -12,19 +13,8 @@ function addExtrudedFootprint(
   y: number,
   color: number,
 ) {
-  if (points.length < 3) return
-  const shape = new THREE.Shape()
-  shape.moveTo(points[0].x, points[0].y)
-  for (let i = 1; i < points.length; i++) {
-    shape.lineTo(points[i].x, points[i].y)
-  }
-  shape.closePath()
-  const geom = new THREE.ExtrudeGeometry(shape, {
-    depth: height,
-    bevelEnabled: false,
-  })
-  geom.rotateX(-Math.PI / 2)
-  geom.translate(0, y, 0)
+  const geom = createFootprintGeometry(points, height, y)
+  if (!geom) return
   const mesh = new THREE.Mesh(
     geom,
     new THREE.MeshStandardMaterial({ color, metalness: 0.05, roughness: 0.85 }),
