@@ -76,6 +76,7 @@ export interface SceneStore {
   addStructuralMember: (member: Omit<StructuralMember, 'id'>) => string
   addStair: (stair: Omit<Stair, 'id'>) => string
   addOpening: (opening: Omit<Opening, 'id'>) => string
+  updateOpening: (id: string, patch: Partial<Opening>) => void
   addAsset: (asset: Omit<PlacedAsset, 'id'>) => string
   updateAsset: (id: string, patch: Partial<PlacedAsset>) => void
   updateStair: (id: string, patch: Partial<Stair>) => void
@@ -311,6 +312,12 @@ export const useSceneStore = create<SceneStore>((set, get) => {
       })
       return id
     },
+
+    updateOpening: (id, patch) =>
+      get().commit((doc) => {
+        const opening = doc.openings.find((o) => o.id === id)
+        if (opening) Object.assign(opening, patch)
+      }),
 
     addAsset: (asset) => {
       const id = uuidv4()

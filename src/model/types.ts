@@ -75,6 +75,7 @@ export interface Opening {
   id: string
   wallId: string
   kind: OpeningKind
+  name?: string
   /** Distance along wall from start (m) */
   offset: number
   width: number
@@ -85,6 +86,7 @@ export interface Opening {
 export interface Stair {
   id: string
   levelId: string
+  name?: string
   origin: Vec2
   width: number
   /** Run length along primary axis (m) */
