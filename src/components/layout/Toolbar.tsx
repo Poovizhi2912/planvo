@@ -9,10 +9,6 @@ export function Toolbar() {
   const fileRef = useRef<HTMLInputElement>(null)
 
   const document = useSceneStore((s) => s.document)
-  const canUndo = useSceneStore((s) => s.past.length > 0)
-  const canRedo = useSceneStore((s) => s.future.length > 0)
-  const undo = useSceneStore((s) => s.undo)
-  const redo = useSceneStore((s) => s.redo)
   const setUnits = useSceneStore((s) => s.setUnits)
   const setProjectName = useSceneStore((s) => s.setProjectName)
   const loadDocument = useSceneStore((s) => s.loadDocument)
@@ -21,17 +17,6 @@ export function Toolbar() {
   const setViewMode = useUiStore((s) => s.setViewMode)
   const projection = useUiStore((s) => s.projection)
   const setProjection = useUiStore((s) => s.setProjection)
-  const exploreMode = useUiStore((s) => s.exploreMode)
-  const setExploreMode = useUiStore((s) => s.setExploreMode)
-
-  const toggleExplore = () => {
-    if (exploreMode) {
-      setExploreMode(false)
-      return
-    }
-    setViewMode('3d')
-    setExploreMode(true)
-  }
 
   const onImport = async (file: File) => {
     loadDocument(parseSceneJson(await file.text()))
@@ -50,26 +35,6 @@ export function Toolbar() {
           onCommit={setProjectName}
           title="Double-click to rename project"
         />
-        <div className="history-btns" role="group" aria-label="History">
-          <button
-            type="button"
-            className="btn-ghost"
-            disabled={!canUndo}
-            onClick={() => undo()}
-            title="Undo (Ctrl+Z)"
-          >
-            Undo
-          </button>
-          <button
-            type="button"
-            className="btn-ghost"
-            disabled={!canRedo}
-            onClick={() => redo()}
-            title="Redo (Ctrl+Y)"
-          >
-            Redo
-          </button>
-        </div>
       </div>
 
       <div className="view-mode" role="group" aria-label="View mode">
@@ -93,21 +58,12 @@ export function Toolbar() {
           <input
             type="checkbox"
             checked={projection === 'orthographic'}
-            disabled={exploreMode}
             onChange={(e) =>
               setProjection(e.target.checked ? 'orthographic' : 'perspective')
             }
           />
           Ortho
         </label>
-        <button
-          type="button"
-          className={exploreMode ? 'btn-rust active' : 'btn-outline'}
-          onClick={toggleExplore}
-          title="First-person walkthrough (3D)"
-        >
-          {exploreMode ? 'Exit explore' : 'Explore'}
-        </button>
       </div>
 
       <div className="topbar-right" aria-label="Export">

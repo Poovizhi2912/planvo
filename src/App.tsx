@@ -36,9 +36,6 @@ function isTypingInTextField(target: EventTarget | null): boolean {
 }
 
 export default function App() {
-  const exploreMode = useUiStore((s) => s.exploreMode)
-  const setExploreMode = useUiStore((s) => s.setExploreMode)
-
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
       const mod = e.ctrlKey || e.metaKey
@@ -64,28 +61,11 @@ export default function App() {
     return () => window.removeEventListener('keydown', onKey)
   }, [])
 
-  useEffect(() => {
-    if (!exploreMode) return
-    const onKey = (e: KeyboardEvent) => {
-      if (e.key === 'Escape') setExploreMode(false)
-    }
-    window.addEventListener('keydown', onKey)
-    return () => window.removeEventListener('keydown', onKey)
-  }, [exploreMode, setExploreMode])
-
   return (
     <div className="app-shell">
       <Toolbar />
       <div className="editor-stage">
         <Viewport />
-        {exploreMode && (
-          <div className="explore-hint" aria-live="polite">
-            <p>Click the 3D view to look around · WASD to move · Esc exits explore</p>
-            <button type="button" className="btn-ghost" onClick={() => setExploreMode(false)}>
-              Done
-            </button>
-          </div>
-        )}
         <LeftSidebar />
         <RoomShapesPanel />
         <Inspector />
