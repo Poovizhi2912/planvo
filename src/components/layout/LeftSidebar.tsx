@@ -123,6 +123,11 @@ export function LeftSidebar() {
             </button>
           </div>
         )}
+        {planTool === 'wall' && (
+          <p className="tool-hint">
+            Click to draw a continuous wall. Right-click to stop.
+          </p>
+        )}
         {planTool === 'door' && (
           <p className="tool-hint">Click a wall to place a door opening.</p>
         )}

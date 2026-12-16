@@ -4,6 +4,7 @@ import { LeftSidebar } from './components/layout/LeftSidebar'
 import { Inspector } from './components/inspector/Inspector'
 import { PlanView2D } from './components/views/PlanView2D'
 import { Scene3DView } from './components/views/Scene3D'
+import { useSceneStore } from './store/sceneStore'
 import { useUiStore } from './store/uiStore'
 import './App.css'
 
@@ -24,9 +25,43 @@ function Viewport() {
   )
 }
 
+function isTypingInTextField(target: EventTarget | null): boolean {
+  if (!(target instanceof HTMLInputElement || target instanceof HTMLTextAreaElement)) {
+    return false
+  }
+  if (target instanceof HTMLTextAreaElement) return true
+  const textTypes = new Set(['', 'text', 'search', 'email', 'url', 'password'])
+  return textTypes.has(target.type.toLowerCase())
+}
+
 export default function App() {
   const exploreMode = useUiStore((s) => s.exploreMode)
   const setExploreMode = useUiStore((s) => s.setExploreMode)
+
+  useEffect(() => {
+    const onKey = (e: KeyboardEvent) => {
+      const mod = e.ctrlKey || e.metaKey
+      if (!mod) return
+      const key = e.key.toLowerCase()
+      const isUndo = key === 'z' && !e.shiftKey
+      const isRedo = key === 'y' || (key === 'z' && e.shiftKey)
+      if (!isUndo && !isRedo) return
+      if (isTypingInTextField(e.target)) return
+
+      const store = useSceneStore.getState()
+      if (isUndo) {
+        if (!store.canUndo()) return
+        e.preventDefault()
+        store.undo()
+        return
+      }
+      if (!store.canRedo()) return
+      e.preventDefault()
+      store.redo()
+    }
+    window.addEventListener('keydown', onKey)
+    return () => window.removeEventListener('keydown', onKey)
+  }, [])
 
   useEffect(() => {
     if (!exploreMode) return

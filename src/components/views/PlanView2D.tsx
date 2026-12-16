@@ -1,15 +1,14 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { formatLength, metersToDisplay, unitLabel } from '../../model/units'
-import {
-  distance as dist2,
-  midpoint as mid2,
-  projectOntoSegment,
-  wallAngle,
-} from '../../geometry/math'
+import { distance as dist2, midpoint as mid2, projectOntoSegment } from '../../geometry/math'
 import type { ElementKind, Vec2, Wall } from '../../model/types'
 import { useSceneStore, isSelected, getLevel } from '../../store/sceneStore'
 import { useUiStore } from '../../store/uiStore'
-import { buildWallPlanStripPolygons } from '../../geometry/openings'
+import {
+  buildDoorPlanSymbol,
+  buildWallPlanStripPolygons,
+  doorSwingArcPath,
+} from '../../geometry/openings'
 import { applySnap, nearPoint, pointerToWorld } from './planCoords'
 
 const MIN_SCALE = 8
@@ -144,11 +143,7 @@ export function PlanView2D() {
   const addStair = useSceneStore((s) => s.addStair)
   const addOpening = useSceneStore((s) => s.addOpening)
   const addAsset = useSceneStore((s) => s.addAsset)
-  const updateWall = useSceneStore((s) => s.updateWall)
-  const updateShape = useSceneStore((s) => s.updateShape)
-  const updateStructuralMember = useSceneStore((s) => s.updateStructuralMember)
-  const updateAsset = useSceneStore((s) => s.updateAsset)
-  const updateStair = useSceneStore((s) => s.updateStair)
+  const commit = useSceneStore((s) => s.commit)
   const removeSelected = useSceneStore((s) => s.removeSelected)
 
   const planTool = useUiStore((s) => s.planTool)
@@ -269,23 +264,41 @@ export function PlanView2D() {
 
   const commitPreview = useCallback(() => {
     const p = previewRef.current
-    for (const [id, patch] of Object.entries(p.walls)) {
-      updateWall(id, patch)
-    }
-    for (const [id, patch] of Object.entries(p.shapes)) {
-      if (patch.points) updateShape(id, { points: patch.points })
-    }
-    for (const [id, patch] of Object.entries(p.members)) {
-      updateStructuralMember(id, patch)
-    }
-    for (const [id, patch] of Object.entries(p.assets)) {
-      if (patch.position) updateAsset(id, { position: patch.position })
-    }
-    for (const [id, patch] of Object.entries(p.stairs)) {
-      if (patch.origin) updateStair(id, { origin: patch.origin })
-    }
+    const hasChanges =
+      Object.keys(p.walls).length > 0 ||
+      Object.keys(p.shapes).length > 0 ||
+      Object.keys(p.members).length > 0 ||
+      Object.keys(p.assets).length > 0 ||
+      Object.keys(p.stairs).length > 0
+    if (!hasChanges) return
+
+    commit((doc) => {
+      for (const [id, patch] of Object.entries(p.walls)) {
+        const wall = doc.walls.find((w) => w.id === id)
+        if (wall) Object.assign(wall, patch)
+      }
+      for (const [id, patch] of Object.entries(p.shapes)) {
+        if (!patch.points) continue
+        const shape = doc.shapes.find((s) => s.id === id)
+        if (shape) shape.points = patch.points
+      }
+      for (const [id, patch] of Object.entries(p.members)) {
+        const member = doc.structuralMembers.find((m) => m.id === id)
+        if (member) Object.assign(member, patch)
+      }
+      for (const [id, patch] of Object.entries(p.assets)) {
+        if (!patch.position) continue
+        const asset = doc.assets.find((a) => a.id === id)
+        if (asset) asset.position = patch.position
+      }
+      for (const [id, patch] of Object.entries(p.stairs)) {
+        if (!patch.origin) continue
+        const stair = doc.stairs.find((st) => st.id === id)
+        if (stair) stair.origin = patch.origin
+      }
+    })
     setPreview(emptyPreview())
-  }, [updateWall, updateShape, updateStructuralMember, updateAsset, updateStair])
+  }, [commit])
 
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
@@ -339,7 +352,22 @@ export function PlanView2D() {
     return lines
   }, [gridSize, pan, scale, viewH, showSnapGrid])
 
+  const stopWallDraft = () => {
+    setWallDraftStart(null)
+    setWallCursor(null)
+  }
+
+  const onCanvasContextMenu = (e: React.MouseEvent) => {
+    if (planTool === 'wall') e.preventDefault()
+  }
+
   const onCanvasPointerDown = (e: React.PointerEvent) => {
+    if (e.button === 2 && planTool === 'wall' && wallDraftStart) {
+      e.preventDefault()
+      e.stopPropagation()
+      stopWallDraft()
+      return
+    }
     if (e.button === 1 || e.button === 2 || (e.button === 0 && e.shiftKey)) {
       dragRef.current = { kind: 'pan', sx: e.clientX, sy: e.clientY, px: pan.x, py: pan.y }
       svgRef.current?.setPointerCapture(e.pointerId)
@@ -365,9 +393,9 @@ export function PlanView2D() {
             height: level.height,
           })
           select([{ id, kind: 'wall' }])
+          setWallDraftStart(world)
+          setWallCursor(world)
         }
-        setWallDraftStart(null)
-        setWallCursor(null)
       }
       return
     }
@@ -743,6 +771,7 @@ export function PlanView2D() {
           onPointerMove={onPointerMove}
           onPointerUp={onPointerUp}
           onDoubleClick={onCanvasDoubleClick}
+          onContextMenu={onCanvasContextMenu}
           onWheel={onWheel}
         >
           <rect width={viewW} height={viewH} fill="var(--plan-bg)" />
@@ -915,19 +944,24 @@ export function PlanView2D() {
 
         {visibleWalls.flatMap((wall) => {
           const wallOpenings = document.openings.filter((o) => o.wallId === wall.id)
-          const angle = wallAngle(wall.start, wall.end)
-          const dx = Math.cos(angle)
-          const dy = Math.sin(angle)
-          const px = -dy
-          const py = dx
-          const pLen = Math.hypot(px, py) || 1
-          const halfT = wall.thickness / 2
-          const nx = px / pLen
-          const ny = py / pLen
-          const at = (along: number, perp: number): Vec2 => ({
-            x: wall.start.x + dx * along + nx * perp,
-            y: wall.start.y + dy * along + ny * perp,
-          })
+          const frame = (() => {
+            const wx = wall.end.x - wall.start.x
+            const wy = wall.end.y - wall.start.y
+            const len = Math.hypot(wx, wy)
+            if (len < 1e-6) return null
+            const ux = wx / len
+            const uy = wy / len
+            const nx = -uy
+            const ny = ux
+            const halfT = wall.thickness / 2
+            return {
+              halfT,
+              at: (along: number, perp: number): Vec2 => ({
+                x: wall.start.x + ux * along + nx * perp,
+                y: wall.start.y + uy * along + ny * perp,
+              }),
+            }
+          })()
           const pickOpening = (e: React.MouseEvent, id: string) => {
             e.stopPropagation()
             pick('opening', id, e.ctrlKey || e.metaKey)
@@ -935,43 +969,28 @@ export function PlanView2D() {
           return wallOpenings.map((op) => {
             const opSel = isSelected(selection, op.id, 'opening')
             if (op.kind === 'door') {
-              const frameBrown = opSel ? '#3b82f6' : '#8b4513'
-              const framePts = [
-                at(op.offset, -halfT),
-                at(op.offset + op.width, -halfT),
-                at(op.offset + op.width, halfT),
-                at(op.offset, halfT),
-              ]
-              const hingeCorner = at(op.offset, halfT)
-              const leafTip = {
-                x: hingeCorner.x + nx * op.width,
-                y: hingeCorner.y + ny * op.width,
-              }
-              const swingEnd = at(op.offset + op.width, halfT)
-              const frameS = framePts.map((p) => toScreen(p))
-              const hingeS = toScreen(hingeCorner)
-              const leafS = toScreen(leafTip)
-              const swingEndS = toScreen(swingEnd)
+              const symbol = buildDoorPlanSymbol(wall, op)
+              if (!symbol) return null
+              const stroke = opSel ? '#3b82f6' : '#8b4513'
+              const hingeS = toScreen(symbol.hinge)
+              const jambS = toScreen(symbol.jamb)
+              const leafS = toScreen(symbol.leafEnd)
+              const hitS = symbol.hitArea.map((p) => toScreen(p))
               const arcR = op.width * scale
-              const arcPath = `M ${swingEndS.x} ${swingEndS.y} A ${arcR} ${arcR} 0 0 1 ${leafS.x} ${leafS.y}`
-              const cutPad = Math.min(op.width * 0.12, halfT)
-              const cutA = toScreen(at(op.offset + op.width / 2, -halfT - cutPad))
-              const cutB = toScreen(at(op.offset + op.width / 2, halfT + op.width))
-              const cutColor = opSel ? '#22d3ee' : '#0e7490'
+              const arcPath = doorSwingArcPath(hingeS, jambS, leafS, arcR)
               return (
                 <g key={op.id}>
                   <polygon
-                    points={frameS.map((p) => `${p.x},${p.y}`).join(' ')}
-                    fill="#ffffff"
-                    stroke={frameBrown}
-                    strokeWidth={1.2}
+                    points={hitS.map((p) => `${p.x},${p.y}`).join(' ')}
+                    fill="transparent"
+                    stroke="none"
                     className="plan-opening-hit"
                     onClick={(e) => pickOpening(e, op.id)}
                   />
                   <path
                     d={arcPath}
                     fill="none"
-                    stroke={frameBrown}
+                    stroke={stroke}
                     strokeWidth={1.5}
                     strokeDasharray="5 4"
                     pointerEvents="none"
@@ -981,26 +1000,16 @@ export function PlanView2D() {
                     y1={hingeS.y}
                     x2={leafS.x}
                     y2={leafS.y}
-                    stroke={frameBrown}
-                    strokeWidth={1.5}
-                    strokeDasharray="5 4"
-                    pointerEvents="none"
-                  />
-                  <line
-                    x1={cutA.x}
-                    y1={cutA.y}
-                    x2={cutB.x}
-                    y2={cutB.y}
-                    stroke={cutColor}
-                    strokeWidth={2.75}
-                    strokeDasharray="7 5"
-                    strokeLinecap="round"
+                    stroke={stroke}
+                    strokeWidth={2}
                     pointerEvents="none"
                   />
                 </g>
               )
             }
             if (op.kind === 'window') {
+              if (!frame) return null
+              const { at, halfT } = frame
               const winPts = [
                 at(op.offset, -halfT),
                 at(op.offset + op.width, -halfT),

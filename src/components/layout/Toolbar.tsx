@@ -9,10 +9,10 @@ export function Toolbar() {
   const fileRef = useRef<HTMLInputElement>(null)
 
   const document = useSceneStore((s) => s.document)
+  const canUndo = useSceneStore((s) => s.past.length > 0)
+  const canRedo = useSceneStore((s) => s.future.length > 0)
   const undo = useSceneStore((s) => s.undo)
   const redo = useSceneStore((s) => s.redo)
-  const canUndo = useSceneStore((s) => s.canUndo)
-  const canRedo = useSceneStore((s) => s.canRedo)
   const setUnits = useSceneStore((s) => s.setUnits)
   const setProjectName = useSceneStore((s) => s.setProjectName)
   const loadDocument = useSceneStore((s) => s.loadDocument)
@@ -50,12 +50,24 @@ export function Toolbar() {
           onCommit={setProjectName}
           title="Double-click to rename project"
         />
-        <div className="history-btns">
-          <button type="button" disabled={!canUndo()} onClick={undo} title="Undo">
-            ↶
+        <div className="history-btns" role="group" aria-label="History">
+          <button
+            type="button"
+            className="btn-ghost"
+            disabled={!canUndo}
+            onClick={() => undo()}
+            title="Undo (Ctrl+Z)"
+          >
+            Undo
           </button>
-          <button type="button" disabled={!canRedo()} onClick={redo} title="Redo">
-            ↷
+          <button
+            type="button"
+            className="btn-ghost"
+            disabled={!canRedo}
+            onClick={() => redo()}
+            title="Redo (Ctrl+Y)"
+          >
+            Redo
           </button>
         </div>
       </div>

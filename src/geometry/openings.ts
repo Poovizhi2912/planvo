@@ -2,6 +2,80 @@ import * as THREE from 'three'
 import type { Opening, Vec2, Wall } from '../model/types'
 import { wallAngle } from './math'
 
+type WallFrame = {
+  length: number
+  halfT: number
+  nx: number
+  ny: number
+  pointAt: (along: number, perp: number) => Vec2
+}
+
+function wallFrame(wall: Wall): WallFrame | null {
+  const wx = wall.end.x - wall.start.x
+  const wy = wall.end.y - wall.start.y
+  const length = Math.hypot(wx, wy)
+  if (length < 1e-6) return null
+  const ux = wx / length
+  const uy = wy / length
+  const nx = -uy
+  const ny = ux
+  return {
+    length,
+    halfT: wall.thickness / 2,
+    nx,
+    ny,
+    pointAt: (along, perp) => ({
+      x: wall.start.x + ux * along + nx * perp,
+      y: wall.start.y + uy * along + ny * perp,
+    }),
+  }
+}
+
+/** Standard plan door: hinge at opening start, leaf swings 90° into +normal side of wall. */
+export interface DoorPlanSymbol {
+  hinge: Vec2
+  jamb: Vec2
+  leafEnd: Vec2
+  swingFace: Vec2[]
+  hitArea: Vec2[]
+}
+
+export function buildDoorPlanSymbol(wall: Wall, opening: Opening): DoorPlanSymbol | null {
+  const frame = wallFrame(wall)
+  if (!frame || opening.width <= 0) return null
+  const { pointAt, halfT, nx, ny } = frame
+  const along0 = opening.offset
+  const along1 = opening.offset + opening.width
+  const face = halfT
+  const hinge = pointAt(along0, face)
+  const jamb = pointAt(along1, face)
+  const leafEnd = {
+    x: hinge.x + nx * opening.width,
+    y: hinge.y + ny * opening.width,
+  }
+  const swingFace = [hinge, jamb]
+  const hitArea = [
+    pointAt(along0, -halfT),
+    pointAt(along1, -halfT),
+    pointAt(along1, face + opening.width),
+    pointAt(along0, face + opening.width),
+  ]
+  return { hinge, jamb, leafEnd, swingFace, hitArea }
+}
+
+/** SVG arc in screen space; sweep derived from coordinates (handles Y-flipped plan view). */
+export function doorSwingArcPath(
+  hinge: { x: number; y: number },
+  jamb: { x: number; y: number },
+  leafEnd: { x: number; y: number },
+  radius: number,
+): string {
+  const cross =
+    (jamb.x - hinge.x) * (leafEnd.y - hinge.y) - (jamb.y - hinge.y) * (leafEnd.x - hinge.x)
+  const sweep = cross < 0 ? 0 : 1
+  return `M ${jamb.x} ${jamb.y} A ${radius} ${radius} 0 0 ${sweep} ${leafEnd.x} ${leafEnd.y}`
+}
+
 /** Wall strips along the wall axis with gaps where openings sit (plan cut). */
 export function buildWallPlanStripPolygons(wall: Wall, openings: Opening[]): Vec2[][] {
   const dx = wall.end.x - wall.start.x

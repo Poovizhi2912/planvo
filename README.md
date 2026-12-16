@@ -21,7 +21,7 @@ Open the URL Vite prints (default port 5173).
 | 2D plan | Draw/edit walls, rooms, columns, beams, stairs, assets; measure; select + Delete; door/window on walls |
 | 3D view | Extruded geometry, ortho/perspective orbit, section clip, priority picking |
 | Explore | First-person walk (WASD) from toolbar — Buildora-style walkthrough |
-| History | Undo/redo |
+| History | **Ctrl+Z** / **Ctrl+Y** (Cmd+Z / Cmd+Shift+Z on Mac) |
 | I/O | Export/import JSON, export GLB |
 
 ## Not in this repo (full Buildora)
