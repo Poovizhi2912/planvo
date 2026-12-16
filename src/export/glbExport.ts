@@ -2,7 +2,7 @@ import * as THREE from 'three'
 import { GLTFExporter } from 'three/addons/exporters/GLTFExporter.js'
 import type { SceneDocument } from '../model/types'
 import { getLevel } from '../store/sceneStore'
-import { buildWallSegments } from '../geometry/walls'
+import { buildWallSegments, roomLoopCornerPad } from '../geometry/walls'
 import { polygonArea } from '../geometry/math'
 
 function addExtrudedFootprint(
@@ -42,8 +42,9 @@ export function buildExportGroup(doc: SceneDocument): THREE.Group {
     const baseY = level.elevation
     const openings = doc.openings.filter((o) => o.wallId === wall.id)
     const segments = buildWallSegments(wall, baseY, openings)
+    const lengthPad = roomLoopCornerPad(wall, segments.length)
     for (const seg of segments) {
-      const geom = new THREE.BoxGeometry(seg.length, seg.height, seg.thickness)
+      const geom = new THREE.BoxGeometry(seg.length + lengthPad, seg.height, seg.thickness)
       const mesh = new THREE.Mesh(
         geom,
         new THREE.MeshStandardMaterial({ color: 0xd4d0c8, roughness: 0.9 }),

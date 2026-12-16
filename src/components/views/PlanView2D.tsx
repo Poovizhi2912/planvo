@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
+import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
 import { formatLength, metersToDisplay, unitLabel } from '../../model/units'
 import { distance as dist2, midpoint as mid2, projectOntoSegment } from '../../geometry/math'
 import type { ElementKind, Vec2, Wall } from '../../model/types'
@@ -9,20 +9,22 @@ import {
   buildWallPlanStripPolygons,
   doorSwingArcPath,
 } from '../../geometry/openings'
+import { DEFAULT_ROOM_WALL_THICKNESS, placeRoomShape } from '../../geometry/roomShapes'
 import { applySnap, nearPoint, pointerToWorld } from './planCoords'
 import {
   PlanDraftDimensionBar,
   type PlanDraftDimensionBarHandle,
 } from './PlanDraftDimensionBar'
+import {
+  DEFAULT_PLAN_SCALE,
+  MIN_PLAN_SCALE,
+  panCenteredOnOrigin,
+  zoomPercentFromScale,
+} from './planViewDefaults'
 
-const MIN_SCALE = 8
+const MIN_SCALE = MIN_PLAN_SCALE
 const MAX_SCALE = 120
 const CLOSE_ROOM_TOL = 0.35
-
-/** Pan offset so world (0, 0) sits at the viewport center. */
-function panCenteredOnOrigin(viewW: number, viewH: number) {
-  return { x: viewW / 2, y: -viewH / 2 }
-}
 
 function findWallForOpening(
   walls: Wall[],
@@ -66,6 +68,23 @@ const emptyPreview = (): EditPreview => ({
   assets: {},
   stairs: {},
 })
+
+function loopWallPreview(
+  walls: Wall[],
+  shapeId: string,
+  points: Vec2[],
+): EditPreview['walls'] {
+  const loop = walls.filter((wall) => wall.roomId === shapeId)
+  if (loop.length !== points.length) return {}
+  const next: EditPreview['walls'] = {}
+  for (let i = 0; i < points.length; i++) {
+    next[loop[i].id] = {
+      start: points[i],
+      end: points[(i + 1) % points.length],
+    }
+  }
+  return next
+}
 
 type DraftSegment = { start: Vec2; end: Vec2 }
 
@@ -147,8 +166,8 @@ export function PlanView2D() {
   const hostRef = useRef<HTMLDivElement>(null)
   const [viewSize, setViewSize] = useState({ w: 800, h: 600 })
   const [pan, setPan] = useState(() => panCenteredOnOrigin(800, 600))
-  const [scale, setScale] = useState(48)
-  const panInitRef = useRef(false)
+  const [scale, setScale] = useState(DEFAULT_PLAN_SCALE)
+  const viewCameraInitRef = useRef(false)
   const dragRef = useRef<DragState | null>(null)
   const pendingDragRef = useRef<{
     sx: number
@@ -180,6 +199,7 @@ export function PlanView2D() {
   const clearSelection = useSceneStore((s) => s.clearSelection)
   const addWall = useSceneStore((s) => s.addWall)
   const addShape = useSceneStore((s) => s.addShape)
+  const addRoomLoop = useSceneStore((s) => s.addRoomLoop)
   const addStructuralMember = useSceneStore((s) => s.addStructuralMember)
   const addStair = useSceneStore((s) => s.addStair)
   const addOpening = useSceneStore((s) => s.addOpening)
@@ -195,6 +215,9 @@ export function PlanView2D() {
   const showRoofOverhang = useUiStore((s) => s.showRoofOverhang)
   const finishRoomSignal = useUiStore((s) => s.finishRoomSignal)
   const cancelDrawSignal = useUiStore((s) => s.cancelDrawSignal)
+  const roomShapePreset = useUiStore((s) => s.roomShapePreset)
+  const roomShapesOpen = useUiStore((s) => s.roomShapesOpen)
+  const cursorWorld = useUiStore((s) => s.cursorWorld)
   const setRoomDraftCount = useUiStore((s) => s.setRoomDraftCount)
   const setCursorWorld = useUiStore((s) => s.setCursorWorld)
   const setZoomPercent = useUiStore((s) => s.setZoomPercent)
@@ -204,26 +227,34 @@ export function PlanView2D() {
   const units = document.units
   const { w: viewW, h: viewH } = viewSize
 
-  useEffect(() => {
+  useLayoutEffect(() => {
     const el = hostRef.current
     if (!el) return
-    const ro = new ResizeObserver((entries) => {
-      const rect = entries[0]?.contentRect
-      if (!rect) return
-      setViewSize({
-        w: Math.max(240, Math.round(rect.width)),
-        h: Math.max(200, Math.round(rect.height)),
-      })
+
+    const measure = () => ({
+      w: Math.max(240, Math.round(el.clientWidth)),
+      h: Math.max(200, Math.round(el.clientHeight)),
+    })
+
+    const applyDefaultCamera = (w: number, h: number) => {
+      setPan(panCenteredOnOrigin(w, h))
+      setScale(DEFAULT_PLAN_SCALE)
+      setZoomPercent(zoomPercentFromScale(DEFAULT_PLAN_SCALE))
+    }
+
+    const initial = measure()
+    setViewSize(initial)
+    if (!viewCameraInitRef.current) {
+      viewCameraInitRef.current = true
+      applyDefaultCamera(initial.w, initial.h)
+    }
+
+    const ro = new ResizeObserver(() => {
+      setViewSize(measure())
     })
     ro.observe(el)
     return () => ro.disconnect()
-  }, [])
-
-  useEffect(() => {
-    if (panInitRef.current) return
-    panInitRef.current = true
-    setPan(panCenteredOnOrigin(viewW, viewH))
-  }, [viewW, viewH])
+  }, [setZoomPercent])
 
   const toScreen = useCallback(
     (p: Vec2) => worldToScreen(p, pan, scale, viewH),
@@ -448,7 +479,16 @@ export function PlanView2D() {
       for (const [id, patch] of Object.entries(p.shapes)) {
         if (!patch.points) continue
         const shape = doc.shapes.find((s) => s.id === id)
-        if (shape) shape.points = patch.points
+        if (!shape) continue
+        shape.points = patch.points
+        const loop = doc.walls.filter((w) => w.roomId === shape.id)
+        if (loop.length !== patch.points.length) continue
+        for (let i = 0; i < patch.points.length; i++) {
+          const start = patch.points[i]
+          const end = patch.points[(i + 1) % patch.points.length]
+          loop[i].start = { x: start.x, y: start.y }
+          loop[i].end = { x: end.x, y: end.y }
+        }
       }
       for (const [id, patch] of Object.entries(p.members)) {
         const member = doc.structuralMembers.find((m) => m.id === id)
@@ -568,7 +608,7 @@ export function PlanView2D() {
   }, [cancelDrawSignal]) // eslint-disable-line react-hooks/exhaustive-deps
 
   useEffect(() => {
-    setZoomPercent(Math.round((scale / 48) * 100))
+    setZoomPercent(zoomPercentFromScale(scale))
   }, [scale, setZoomPercent])
 
   const gridLines = useMemo(() => {
@@ -634,6 +674,20 @@ export function PlanView2D() {
 
     if (planTool === 'room') {
       e.stopPropagation()
+      if (roomShapesOpen && roomShapePreset && level) {
+        const n =
+          document.shapes.filter((s) => s.levelId === activeLevelId && s.kind === 'room').length +
+          1
+        addRoomLoop({
+          levelId: activeLevelId,
+          points: placeRoomShape(roomShapePreset, world),
+          name: `Room ${n}`,
+          wallThickness: DEFAULT_ROOM_WALL_THICKNESS,
+          wallHeight: level.height,
+        })
+        setRoomPoints([])
+        return
+      }
       if (roomPoints.length >= 3 && nearPoint(world, roomPoints[0], CLOSE_ROOM_TOL)) {
         finishRoom()
         return
@@ -821,6 +875,7 @@ export function PlanView2D() {
       setPreview({
         ...previewRef.current,
         shapes: { ...previewRef.current.shapes, [d.shapeId]: { points } },
+        walls: { ...previewRef.current.walls, ...loopWallPreview(document.walls, d.shapeId, points) },
       })
       return
     }
@@ -844,6 +899,7 @@ export function PlanView2D() {
       setPreview({
         ...previewRef.current,
         shapes: { ...previewRef.current.shapes, [d.shapeId]: { points } },
+        walls: { ...previewRef.current.walls, ...loopWallPreview(document.walls, d.shapeId, points) },
       })
       return
     }
@@ -1180,7 +1236,7 @@ export function PlanView2D() {
                   />
                 )
               })}
-              {showDimensions && (
+              {showDimensions && !(wall.roomId && len < 0.85) && (
                 <text
                   x={midS.x}
                   y={midS.y - 6}
@@ -1408,6 +1464,20 @@ export function PlanView2D() {
             />
           )
         })}
+
+        {planTool === 'room' && roomShapesOpen && roomShapePreset && cursorWorld && (
+          <polygon
+            pointerEvents="none"
+            points={placeRoomShape(roomShapePreset, cursorWorld)
+              .map((p) => toScreen(p))
+              .map((p) => `${p.x},${p.y}`)
+              .join(' ')}
+            fill="rgba(139, 69, 19, 0.14)"
+            stroke="#2c2419"
+            strokeWidth={Math.max(2, DEFAULT_ROOM_WALL_THICKNESS * scale)}
+            strokeLinejoin="round"
+          />
+        )}
 
         {roomPoints.length > 0 && (
           <g pointerEvents="none">

@@ -1,4 +1,5 @@
 import { create } from 'zustand'
+import type { RoomShapeId } from '../geometry/roomShapes'
 import type { CameraProjection, ClipSettings, ViewMode } from '../model/types'
 import type { Vec2 } from '../model/types'
 
@@ -31,6 +32,9 @@ export interface UiStore {
   finishRoomSignal: number
   cancelDrawSignal: number
   exploreMode: boolean
+  /** Preset used while the Room tool places a closed wall loop. */
+  roomShapePreset: RoomShapeId | null
+  roomShapesOpen: boolean
 
   setViewMode: (mode: ViewMode) => void
   setProjection: (p: CameraProjection) => void
@@ -47,6 +51,8 @@ export interface UiStore {
   signalFinishRoom: () => void
   signalCancelDraw: () => void
   setExploreMode: (enabled: boolean) => void
+  setRoomShapePreset: (id: RoomShapeId) => void
+  closeRoomShapes: () => void
 }
 
 export const useUiStore = create<UiStore>((set) => ({
@@ -66,6 +72,8 @@ export const useUiStore = create<UiStore>((set) => ({
   finishRoomSignal: 0,
   cancelDrawSignal: 0,
   exploreMode: false,
+  roomShapePreset: null,
+  roomShapesOpen: false,
 
   setViewMode: (mode) => set({ viewMode: mode }),
   setProjection: (p) => set({ projection: p }),
@@ -75,11 +83,18 @@ export const useUiStore = create<UiStore>((set) => ({
   setShowSnapGrid: (v) => set({ showSnapGrid: v }),
   setShowStructural: (v) => set({ showStructural: v }),
   setShowRoofOverhang: (v) => set({ showRoofOverhang: v }),
-  setPlanTool: (tool) => set({ planTool: tool }),
+  setPlanTool: (tool) =>
+    set((s) => ({
+      planTool: tool,
+      roomShapesOpen: tool === 'room',
+      roomShapePreset: tool === 'room' ? (s.roomShapePreset ?? 'square') : s.roomShapePreset,
+    })),
   setCursorWorld: (p) => set({ cursorWorld: p }),
   setZoomPercent: (z) => set({ zoomPercent: z }),
   setRoomDraftCount: (n) => set({ roomDraftCount: n }),
   signalFinishRoom: () => set((s) => ({ finishRoomSignal: s.finishRoomSignal + 1 })),
   signalCancelDraw: () => set((s) => ({ cancelDrawSignal: s.cancelDrawSignal + 1 })),
   setExploreMode: (enabled) => set({ exploreMode: enabled }),
+  setRoomShapePreset: (id) => set({ roomShapePreset: id, roomShapesOpen: true }),
+  closeRoomShapes: () => set({ roomShapesOpen: false, roomShapePreset: null }),
 }))

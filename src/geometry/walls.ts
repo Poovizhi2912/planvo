@@ -106,3 +106,9 @@ export function buildWallSegments(
 
   return segments
 }
+
+/** Extra length so a closed room loop meets at the corners instead of leaving notches. */
+export function roomLoopCornerPad(wall: Wall, segmentCount: number): number {
+  if (!wall.roomId || segmentCount !== 1) return 0
+  return wall.thickness
+}

@@ -1,11 +1,13 @@
 import { create } from 'zustand'
 import { produce } from 'immer'
 import { v4 as uuidv4 } from 'uuid'
-import { createSampleScene } from '../model/sampleScene'
+import { defaultFloorName } from '../model/floors'
+import { createEmptyScene } from '../model/sampleScene'
 import type {
   ElementKind,
   Level,
   Opening,
+  Vec2,
   PlacedAsset,
   SceneDocument,
   SceneElementRef,
@@ -62,6 +64,14 @@ export interface SceneStore {
   addWall: (wall: Omit<Wall, 'id'>) => string
   updateShape: (id: string, patch: Partial<Shape>) => void
   addShape: (shape: Omit<Shape, 'id'>) => string
+  /** Closed room: floor shape plus one wall per edge, in a single undo step. */
+  addRoomLoop: (room: {
+    levelId: string
+    points: Vec2[]
+    name: string
+    wallThickness: number
+    wallHeight: number
+  }) => string
   updateStructuralMember: (id: string, patch: Partial<StructuralMember>) => void
   addStructuralMember: (member: Omit<StructuralMember, 'id'>) => string
   addStair: (stair: Omit<Stair, 'id'>) => string
@@ -79,7 +89,7 @@ function pushHistory(state: SceneStore, prevJson: string): Pick<SceneStore, 'pas
 }
 
 export const useSceneStore = create<SceneStore>((set, get) => {
-  const initial = createSampleScene()
+  const initial = createEmptyScene()
   const activeLevelId = initial.levels[0]?.id ?? ''
 
   return {
@@ -151,10 +161,9 @@ export const useSceneStore = create<SceneStore>((set, get) => {
       get().commit((doc) => {
         const sorted = [...doc.levels].sort((a, b) => a.elevation - b.elevation)
         const top = sorted[sorted.length - 1]
-        const n = doc.levels.length + 1
         doc.levels.push({
           id,
-          name: `Level ${n}`,
+          name: defaultFloorName(doc.levels.length),
           elevation: top ? top.elevation + top.height : 0,
           height: top?.height ?? 3.2,
           visible: true,
@@ -242,6 +251,37 @@ export const useSceneStore = create<SceneStore>((set, get) => {
       return id
     },
 
+    addRoomLoop: (room) => {
+      const shapeId = uuidv4()
+      get().commit((doc) => {
+        doc.shapes.push({
+          id: shapeId,
+          levelId: room.levelId,
+          points: room.points.map((point) => ({ ...point })),
+          name: room.name,
+          kind: 'room',
+          extrudeHeight: 0.08,
+        })
+        for (let i = 0; i < room.points.length; i++) {
+          const start = room.points[i]
+          const end = room.points[(i + 1) % room.points.length]
+          if (Math.hypot(end.x - start.x, end.y - start.y) < 0.05) continue
+          doc.walls.push({
+            id: uuidv4(),
+            levelId: room.levelId,
+            start: { ...start },
+            end: { ...end },
+            thickness: room.wallThickness,
+            height: room.wallHeight,
+            name: room.name,
+            roomId: shapeId,
+          })
+        }
+      })
+      set({ selection: [{ id: shapeId, kind: 'shape' }] })
+      return shapeId
+    },
+
     updateStructuralMember: (id, patch) =>
       get().commit((doc) => {
         const member = doc.structuralMembers.find((m) => m.id === id)
@@ -298,7 +338,12 @@ export const useSceneStore = create<SceneStore>((set, get) => {
           doc.walls = doc.walls.filter((w) => w.id !== ref.id)
           doc.openings = doc.openings.filter((o) => o.wallId !== ref.id)
         } else if (ref.kind === 'shape') {
+          const loopWallIds = new Set(
+            doc.walls.filter((w) => w.roomId === ref.id).map((w) => w.id),
+          )
           doc.shapes = doc.shapes.filter((s) => s.id !== ref.id)
+          doc.walls = doc.walls.filter((w) => w.roomId !== ref.id)
+          doc.openings = doc.openings.filter((o) => !loopWallIds.has(o.wallId))
         } else if (ref.kind === 'structuralMember') {
           doc.structuralMembers = doc.structuralMembers.filter((m) => m.id !== ref.id)
         } else if (ref.kind === 'opening') {
@@ -323,6 +368,9 @@ export const useSceneStore = create<SceneStore>((set, get) => {
           new Set(sel.filter((s) => s.kind === kind).map((s) => s.id))
         const wallIds = idsFor('wall')
         const shapeIds = idsFor('shape')
+        for (const wall of doc.walls) {
+          if (wall.roomId && shapeIds.has(wall.roomId)) wallIds.add(wall.id)
+        }
         const memberIds = idsFor('structuralMember')
         const openingIds = idsFor('opening')
         const stairIds = idsFor('stair')

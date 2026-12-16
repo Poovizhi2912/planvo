@@ -1,6 +1,7 @@
 import { useEffect } from 'react'
 import { Toolbar } from './components/layout/Toolbar'
 import { LeftSidebar } from './components/layout/LeftSidebar'
+import { RoomShapesPanel } from './components/layout/RoomShapesPanel'
 import { Inspector } from './components/inspector/Inspector'
 import { PlanView2D } from './components/views/PlanView2D'
 import { Scene3DView } from './components/views/Scene3D'
@@ -86,6 +87,7 @@ export default function App() {
           </div>
         )}
         <LeftSidebar />
+        <RoomShapesPanel />
         <Inspector />
       </div>
     </div>

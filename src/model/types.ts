@@ -40,6 +40,8 @@ export interface Wall {
   thickness: number
   height: number
   name?: string
+  /** Room shape this wall was generated with, so the loop stays one room. */
+  roomId?: string
 }
 
 export interface Shape {

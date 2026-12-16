@@ -90,6 +90,8 @@ export function LeftSidebar() {
   const showRoofOverhang = useUiStore((s) => s.showRoofOverhang)
   const setShowRoofOverhang = useUiStore((s) => s.setShowRoofOverhang)
   const roomDraftCount = useUiStore((s) => s.roomDraftCount)
+  const roomShapesOpen = useUiStore((s) => s.roomShapesOpen)
+  const roomShapePreset = useUiStore((s) => s.roomShapePreset)
   const signalFinishRoom = useUiStore((s) => s.signalFinishRoom)
   const signalCancelDraw = useUiStore((s) => s.signalCancelDraw)
 
@@ -113,6 +115,9 @@ export function LeftSidebar() {
             </button>
           ))}
         </div>
+        {planTool === 'room' && roomShapesOpen && roomShapePreset && (
+          <p className="tool-hint">Click the plan to place this shape. The walls extrude in 3D.</p>
+        )}
         {planTool === 'room' && roomDraftCount >= 3 && (
           <div className="draft-actions">
             <button type="button" className="btn-rust" onClick={signalFinishRoom}>
@@ -145,7 +150,7 @@ export function LeftSidebar() {
         </div>
         <div className="level-list-scroll">
           <ul className="level-list">
-            {levels.map((level, i) => {
+            {levels.map((level) => {
               const active = activeLevelId === level.id
               return (
                 <li key={level.id} className={active ? 'active' : undefined}>
@@ -156,7 +161,6 @@ export function LeftSidebar() {
                       onClick={() => setActiveLevel(level.id)}
                     >
                       <span className="level-row-name">
-                        Level {String(i + 1).padStart(2, '0')} ·{' '}
                         <InlineEditableText
                           value={level.name}
                           onCommit={(name) => updateLevel(level.id, { name })}

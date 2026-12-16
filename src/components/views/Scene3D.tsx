@@ -10,7 +10,7 @@ import {
 import * as THREE from 'three'
 import { useSceneStore, isSelected } from '../../store/sceneStore'
 import { useUiStore } from '../../store/uiStore'
-import { buildWallSegments } from '../../geometry/walls'
+import { buildWallSegments, roomLoopCornerPad } from '../../geometry/walls'
 import type { Shape, Wall } from '../../model/types'
 import { assignPickMetadata, createSceneEventManager, setNonPickable } from './sceneEvents'
 import { useElementPicker } from './useElementPicker'
@@ -25,10 +25,12 @@ const MAX_ORBIT_DISTANCE = 72
 const MIN_ORTHO_ZOOM = 10
 const MAX_ORTHO_ZOOM = 96
 
-/** Default perspective / ortho camera positions (looking at origin). */
+/** Default perspective orbit (origin target). */
 const DEFAULT_PERSPECTIVE_POSITION: [number, number, number] = [14, 11, 14]
-const DEFAULT_ORTHO_POSITION: [number, number, number] = [18, 22, 18]
-const DEFAULT_ORTHO_ZOOM = 42
+/** Top-down plan-like orthographic view centered on origin. */
+const DEFAULT_ORTHO_POSITION: [number, number, number] = [0, 36, 0]
+const DEFAULT_ORTHO_ROTATION: [number, number, number] = [-Math.PI / 2, 0, 0]
+const DEFAULT_ORTHO_ZOOM = 34
 const EXPLORE_SPAWN: [number, number, number] = [0, 1.65, 0]
 
 function ClipPlaneSync({ enabled }: { enabled: boolean }) {
@@ -70,6 +72,7 @@ function WallMeshes({
   const register = (mesh: THREE.Mesh | null) => {
     if (mesh) assignPickMetadata(mesh, 'wall', wall.id)
   }
+  const lengthPad = roomLoopCornerPad(wall, segments.length)
 
   return (
     <>
@@ -83,7 +86,7 @@ function WallMeshes({
           receiveShadow
           onClick={onPick}
         >
-          <boxGeometry args={[seg.length, seg.height, seg.thickness]} />
+          <boxGeometry args={[seg.length + lengthPad, seg.height, seg.thickness]} />
           <meshStandardMaterial
             color={selected ? 0x3b82f6 : 0xd4d0c8}
             roughness={0.88}
@@ -115,7 +118,8 @@ function ShapeMesh({
     s.moveTo(shape.points[0].x, shape.points[0].y)
     for (let i = 1; i < shape.points.length; i++) s.lineTo(shape.points[i].x, shape.points[i].y)
     s.closePath()
-    const g = new THREE.ExtrudeGeometry(s, { depth: 0.06, bevelEnabled: false })
+    const depth = Math.max(0.02, shape.extrudeHeight ?? 0.06)
+    const g = new THREE.ExtrudeGeometry(s, { depth, bevelEnabled: false })
     g.rotateX(-Math.PI / 2)
     g.translate(0, elevation, 0)
     return g
@@ -227,6 +231,7 @@ function SceneContent() {
         <OrthographicCamera
           makeDefault
           position={DEFAULT_ORTHO_POSITION}
+          rotation={DEFAULT_ORTHO_ROTATION}
           zoom={DEFAULT_ORTHO_ZOOM}
           near={0.1}
           far={500}
