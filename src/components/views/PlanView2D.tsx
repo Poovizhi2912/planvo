@@ -3,17 +3,26 @@ import { formatLength, metersToDisplay, unitLabel } from '../../model/units'
 import { distance as dist2, midpoint as mid2, projectOntoSegment } from '../../geometry/math'
 import type { ElementKind, Vec2, Wall } from '../../model/types'
 import { useSceneStore, isSelected, getLevel } from '../../store/sceneStore'
-import { useUiStore } from '../../store/uiStore'
+import { useUiStore, type PlanTool } from '../../store/uiStore'
 import {
   buildDoorPlanSymbol,
   buildWallPlanStripPolygons,
   doorSwingArcPath,
 } from '../../geometry/openings'
 import { applySnap, nearPoint, pointerToWorld } from './planCoords'
+import {
+  PlanDraftDimensionBar,
+  type PlanDraftDimensionBarHandle,
+} from './PlanDraftDimensionBar'
 
 const MIN_SCALE = 8
 const MAX_SCALE = 120
 const CLOSE_ROOM_TOL = 0.35
+
+/** Pan offset so world (0, 0) sits at the viewport center. */
+function panCenteredOnOrigin(viewW: number, viewH: number) {
+  return { x: viewW / 2, y: -viewH / 2 }
+}
 
 function findWallForOpening(
   walls: Wall[],
@@ -57,6 +66,32 @@ const emptyPreview = (): EditPreview => ({
   assets: {},
   stairs: {},
 })
+
+type DraftSegment = { start: Vec2; end: Vec2 }
+
+function resolveDraftSegment(
+  planTool: PlanTool,
+  wallDraftStart: Vec2 | null,
+  beamDraftStart: Vec2 | null,
+  roomPoints: Vec2[],
+  measurePts: Vec2[],
+  draftCursor: Vec2 | null,
+): DraftSegment | null {
+  if (!draftCursor) return null
+  if (planTool === 'wall' && wallDraftStart) {
+    return { start: wallDraftStart, end: draftCursor }
+  }
+  if (planTool === 'beam' && beamDraftStart) {
+    return { start: beamDraftStart, end: draftCursor }
+  }
+  if (planTool === 'room' && roomPoints.length > 0) {
+    return { start: roomPoints[roomPoints.length - 1], end: draftCursor }
+  }
+  if (planTool === 'measure' && measurePts.length === 1) {
+    return { start: measurePts[0], end: draftCursor }
+  }
+  return null
+}
 
 type PanDragState = { kind: 'pan'; sx: number; sy: number; px: number; py: number }
 
@@ -111,8 +146,9 @@ export function PlanView2D() {
   const svgRef = useRef<SVGSVGElement>(null)
   const hostRef = useRef<HTMLDivElement>(null)
   const [viewSize, setViewSize] = useState({ w: 800, h: 600 })
-  const [pan, setPan] = useState({ x: 48, y: 48 })
+  const [pan, setPan] = useState(() => panCenteredOnOrigin(800, 600))
   const [scale, setScale] = useState(48)
+  const panInitRef = useRef(false)
   const dragRef = useRef<DragState | null>(null)
   const pendingDragRef = useRef<{
     sx: number
@@ -128,8 +164,13 @@ export function PlanView2D() {
   const [wallCursor, setWallCursor] = useState<Vec2 | null>(null)
   const [roomPoints, setRoomPoints] = useState<Vec2[]>([])
   const [measurePts, setMeasurePts] = useState<Vec2[]>([])
+  const [draftDimsEditing, setDraftDimsEditing] = useState(false)
+  const draftBarRef = useRef<PlanDraftDimensionBarHandle>(null)
+  /** Wall segment ids placed in the current continuous wall chain. */
+  const wallChainRef = useRef<string[]>([])
 
   const document = useSceneStore((s) => s.document)
+  const historyNonce = useSceneStore((s) => s.historyNonce)
   const activeLevelId = useSceneStore((s) => s.activeLevelId)
   const selection = useSceneStore((s) => s.selection)
   const gridSize = useSceneStore((s) => s.gridSize)
@@ -157,7 +198,6 @@ export function PlanView2D() {
   const setRoomDraftCount = useUiStore((s) => s.setRoomDraftCount)
   const setCursorWorld = useUiStore((s) => s.setCursorWorld)
   const setZoomPercent = useUiStore((s) => s.setZoomPercent)
-  const cursorWorld = useUiStore((s) => s.cursorWorld)
   const zoomPercent = useUiStore((s) => s.zoomPercent)
 
   const level = getLevel(document, activeLevelId)
@@ -178,6 +218,12 @@ export function PlanView2D() {
     ro.observe(el)
     return () => ro.disconnect()
   }, [])
+
+  useEffect(() => {
+    if (panInitRef.current) return
+    panInitRef.current = true
+    setPan(panCenteredOnOrigin(viewW, viewH))
+  }, [viewW, viewH])
 
   const toScreen = useCallback(
     (p: Vec2) => worldToScreen(p, pan, scale, viewH),
@@ -241,12 +287,55 @@ export function PlanView2D() {
   )
 
   const cancelDraft = useCallback(() => {
+    wallChainRef.current = []
     setWallDraftStart(null)
     setBeamDraftStart(null)
     setWallCursor(null)
     setRoomPoints([])
     setMeasurePts([])
   }, [])
+
+  const registerWallSegment = useCallback((id: string) => {
+    wallChainRef.current.push(id)
+  }, [])
+
+  const stopWallDraft = useCallback(() => {
+    wallChainRef.current = []
+    setWallDraftStart(null)
+    setWallCursor(null)
+  }, [])
+
+  const syncDraftAfterHistory = useCallback(() => {
+    setPreview(emptyPreview())
+    dragRef.current = null
+    pendingDragRef.current = null
+
+    const walls = useSceneStore.getState().document.walls
+    wallChainRef.current = wallChainRef.current.filter((id) => walls.some((w) => w.id === id))
+
+    if (planTool === 'wall') {
+      const chain = wallChainRef.current
+      if (chain.length === 0) {
+        setWallDraftStart(null)
+        setWallCursor(null)
+      } else {
+        const lastWall = walls.find((w) => w.id === chain[chain.length - 1])
+        if (lastWall) {
+          setWallDraftStart(lastWall.end)
+          setWallCursor(lastWall.end)
+        } else {
+          setWallDraftStart(null)
+          setWallCursor(null)
+          wallChainRef.current = []
+        }
+      }
+    }
+  }, [planTool])
+
+  useEffect(() => {
+    if (historyNonce === 0) return
+    syncDraftAfterHistory()
+  }, [historyNonce, syncDraftAfterHistory])
 
   const finishRoom = useCallback(() => {
     if (roomPoints.length < 3) return
@@ -261,6 +350,85 @@ export function PlanView2D() {
     select([{ id, kind: 'shape' }])
     setRoomPoints([])
   }, [roomPoints, document.shapes, activeLevelId, addShape, select])
+
+  const previewDraftEnd = useCallback(
+    (end: Vec2) => {
+      setWallCursor(applySnap(end, snapEnabled, gridSize))
+    },
+    [snapEnabled, gridSize],
+  )
+
+  const commitDraftPoint = useCallback(
+    (world: Vec2) => {
+      const snapped = applySnap(world, snapEnabled, gridSize)
+
+      if (planTool === 'wall' && wallDraftStart) {
+        const len = dist2(wallDraftStart, snapped)
+        if (len < 0.1 || !level) return
+        const id = addWall({
+          levelId: activeLevelId,
+          start: wallDraftStart,
+          end: snapped,
+          thickness: 0.2,
+          height: level.height,
+        })
+        registerWallSegment(id)
+        select([{ id, kind: 'wall' }])
+        setWallDraftStart(snapped)
+        setWallCursor(snapped)
+        return
+      }
+
+      if (planTool === 'beam' && beamDraftStart) {
+        const len = dist2(beamDraftStart, snapped)
+        if (len < 0.1) return
+        const id = addStructuralMember({
+          levelId: activeLevelId,
+          kind: 'beam',
+          start: beamDraftStart,
+          end: snapped,
+          width: 0.25,
+          depth: 0.4,
+          name: 'B1',
+        })
+        select([{ id, kind: 'structuralMember' }])
+        setBeamDraftStart(null)
+        setWallCursor(null)
+        return
+      }
+
+      if (planTool === 'room') {
+        if (roomPoints.length >= 3 && nearPoint(snapped, roomPoints[0], CLOSE_ROOM_TOL)) {
+          finishRoom()
+          return
+        }
+        setRoomPoints((pts) => [...pts, snapped])
+        return
+      }
+
+      if (planTool === 'measure') {
+        setMeasurePts((pts) => {
+          if (pts.length >= 2) return [snapped]
+          return [...pts, snapped]
+        })
+      }
+    },
+    [
+      planTool,
+      wallDraftStart,
+      beamDraftStart,
+      roomPoints,
+      snapEnabled,
+      gridSize,
+      level,
+      activeLevelId,
+      addWall,
+      addStructuralMember,
+      select,
+      finishRoom,
+      registerWallSegment,
+    ],
+  )
 
   const commitPreview = useCallback(() => {
     const p = previewRef.current
@@ -301,10 +469,45 @@ export function PlanView2D() {
   }, [commit])
 
   useEffect(() => {
+    const typingInField = (target: EventTarget | null) =>
+      target instanceof HTMLInputElement || target instanceof HTMLTextAreaElement
+
     const onKey = (e: KeyboardEvent) => {
-      if (e.target instanceof HTMLInputElement || e.target instanceof HTMLTextAreaElement) {
-        return
+      if (typingInField(e.target)) return
+
+      const mod = e.ctrlKey || e.metaKey
+      if (mod) {
+        const key = e.key.toLowerCase()
+        const isUndo = key === 'z' && !e.shiftKey
+        if (isUndo) {
+          if (planTool === 'room' && roomPoints.length > 0) {
+            e.preventDefault()
+            setRoomPoints((pts) => pts.slice(0, -1))
+            return
+          }
+          if (planTool === 'measure' && measurePts.length > 0) {
+            e.preventDefault()
+            setMeasurePts((pts) => pts.slice(0, -1))
+            return
+          }
+          if (planTool === 'beam' && beamDraftStart) {
+            e.preventDefault()
+            setBeamDraftStart(null)
+            setWallCursor(null)
+            return
+          }
+          if (
+            planTool === 'wall' &&
+            wallDraftStart &&
+            wallChainRef.current.length === 0
+          ) {
+            e.preventDefault()
+            stopWallDraft()
+            return
+          }
+        }
       }
+
       if (e.key === 'Escape') {
         cancelDraft()
         setPreview(emptyPreview())
@@ -314,10 +517,43 @@ export function PlanView2D() {
         e.preventDefault()
         removeSelected()
       }
+      if (e.key === 'Tab' && !e.shiftKey) {
+        const inDraftBar =
+          e.target instanceof HTMLElement && e.target.closest('.plan-draft-bar')
+        if (inDraftBar) return
+        if (
+          e.target instanceof HTMLInputElement ||
+          e.target instanceof HTMLTextAreaElement
+        ) {
+          return
+        }
+        const segment = resolveDraftSegment(
+          planTool,
+          wallDraftStart,
+          beamDraftStart,
+          roomPoints,
+          measurePts,
+          wallCursor,
+        )
+        if (segment) {
+          e.preventDefault()
+          draftBarRef.current?.focusField('length')
+        }
+      }
     }
-    window.addEventListener('keydown', onKey)
-    return () => window.removeEventListener('keydown', onKey)
-  }, [cancelDraft, planTool, removeSelected])
+    window.addEventListener('keydown', onKey, true)
+    return () => window.removeEventListener('keydown', onKey, true)
+  }, [
+    cancelDraft,
+    planTool,
+    removeSelected,
+    wallDraftStart,
+    beamDraftStart,
+    roomPoints,
+    measurePts,
+    wallCursor,
+    stopWallDraft,
+  ])
 
   useEffect(() => {
     setRoomDraftCount(roomPoints.length)
@@ -351,11 +587,6 @@ export function PlanView2D() {
     }
     return lines
   }, [gridSize, pan, scale, viewH, showSnapGrid])
-
-  const stopWallDraft = () => {
-    setWallDraftStart(null)
-    setWallCursor(null)
-  }
 
   const onCanvasContextMenu = (e: React.MouseEvent) => {
     if (planTool === 'wall') e.preventDefault()
@@ -392,6 +623,7 @@ export function PlanView2D() {
             thickness: 0.2,
             height: level.height,
           })
+          registerWallSegment(id)
           select([{ id, kind: 'wall' }])
           setWallDraftStart(world)
           setWallCursor(world)
@@ -544,9 +776,13 @@ export function PlanView2D() {
     const worldHover = worldFromEvent(e.clientX, e.clientY)
     setCursorWorld(worldHover)
 
-    if ((planTool === 'wall' || planTool === 'beam') && (wallDraftStart || beamDraftStart) && !d) {
-      setWallCursor(worldHover)
-    }
+    const drafting =
+      !d &&
+      ((planTool === 'wall' && wallDraftStart) ||
+        (planTool === 'beam' && beamDraftStart) ||
+        (planTool === 'room' && roomPoints.length > 0) ||
+        (planTool === 'measure' && measurePts.length === 1))
+    if (drafting && !draftDimsEditing) setWallCursor(worldHover)
 
     if (!d) return
 
@@ -759,9 +995,44 @@ export function PlanView2D() {
   const cursorClass =
     planTool === 'select' ? 'plan-cursor-select' : 'plan-cursor-draw'
 
+  const draftSegment = resolveDraftSegment(
+    planTool,
+    wallDraftStart,
+    beamDraftStart,
+    roomPoints,
+    measurePts,
+    wallCursor,
+  )
+  const draftDeltaX = draftSegment
+    ? Math.abs(draftSegment.end.x - draftSegment.start.x)
+    : 0
+  const draftDeltaY = draftSegment
+    ? Math.abs(draftSegment.end.y - draftSegment.start.y)
+    : 0
+  const draftLength = draftSegment ? dist2(draftSegment.start, draftSegment.end) : 0
+
+  const draftStroke =
+    planTool === 'room'
+      ? '#38bdf8'
+      : planTool === 'beam'
+        ? 'var(--member-beam)'
+        : planTool === 'measure'
+          ? '#8b4513'
+          : '#8b4513'
+
   return (
     <div className="view-panel">
       <div ref={hostRef} className="plan-view-host">
+        {draftSegment && (
+          <PlanDraftDimensionBar
+            ref={draftBarRef}
+            units={units}
+            segment={draftSegment}
+            onPreviewEnd={previewDraftEnd}
+            onCommitEnd={commitDraftPoint}
+            onEditingChange={setDraftDimsEditing}
+          />
+        )}
         <svg
           ref={svgRef}
           className={`plan-svg ${cursorClass}`}
@@ -1154,20 +1425,77 @@ export function PlanView2D() {
               const s = toScreen(p)
               return <circle key={i} cx={s.x} cy={s.y} r={4} fill="#38bdf8" />
             })}
+            {roomPoints.length >= 3 && wallCursor && (
+              <line
+                x1={toScreen(roomPoints[0]).x}
+                y1={toScreen(roomPoints[0]).y}
+                x2={toScreen(wallCursor).x}
+                y2={toScreen(wallCursor).y}
+                stroke="#38bdf8"
+                strokeWidth={1}
+                strokeDasharray="3 5"
+                opacity={0.55}
+              />
+            )}
           </g>
         )}
 
-        {(wallDraftStart || beamDraftStart) && wallCursor && (
-          <line
-            pointerEvents="none"
-            x1={toScreen((wallDraftStart ?? beamDraftStart)!).x}
-            y1={toScreen((wallDraftStart ?? beamDraftStart)!).y}
-            x2={toScreen(wallCursor).x}
-            y2={toScreen(wallCursor).y}
-            stroke="#8b4513"
-            strokeWidth={2}
-            strokeDasharray="6 4"
-          />
+        {draftSegment && (
+          <g pointerEvents="none" className="draft-preview-glyphs">
+            {draftDeltaX > 0.02 && draftDeltaY > 0.02 && (
+              <>
+                {(() => {
+                  const corner = { x: draftSegment.end.x, y: draftSegment.start.y }
+                  const s0 = toScreen(draftSegment.start)
+                  const sc = toScreen(corner)
+                  const s1 = toScreen(draftSegment.end)
+                  return (
+                    <>
+                      <line
+                        x1={s0.x}
+                        y1={s0.y}
+                        x2={sc.x}
+                        y2={sc.y}
+                        stroke="var(--axis-x)"
+                        strokeWidth={1}
+                        strokeDasharray="4 4"
+                        opacity={0.75}
+                      />
+                      <line
+                        x1={sc.x}
+                        y1={sc.y}
+                        x2={s1.x}
+                        y2={s1.y}
+                        stroke="var(--axis-y)"
+                        strokeWidth={1}
+                        strokeDasharray="4 4"
+                        opacity={0.75}
+                      />
+                    </>
+                  )
+                })()}
+              </>
+            )}
+            <line
+              x1={toScreen(draftSegment.start).x}
+              y1={toScreen(draftSegment.start).y}
+              x2={toScreen(draftSegment.end).x}
+              y2={toScreen(draftSegment.end).y}
+              stroke={draftStroke}
+              strokeWidth={planTool === 'beam' ? 4 : 2}
+              strokeDasharray={planTool === 'wall' || planTool === 'beam' ? '6 4' : '4 3'}
+            />
+            {showDimensions && draftLength >= 0.1 && (
+              <text
+                x={(toScreen(draftSegment.start).x + toScreen(draftSegment.end).x) / 2}
+                y={(toScreen(draftSegment.start).y + toScreen(draftSegment.end).y) / 2 - 8}
+                className="dim-label"
+                textAnchor="middle"
+              >
+                {formatLength(draftLength, units, 2)}
+              </text>
+            )}
+          </g>
         )}
 
         {measurePts.length === 2 && (
@@ -1193,14 +1521,10 @@ export function PlanView2D() {
         </svg>
       </div>
       <div className="plan-statusbar">
-        <span>
-          X: {formatLength(cursorWorld?.x ?? 0, units)} Y:{' '}
-          {formatLength(cursorWorld?.y ?? 0, units)}
-        </span>
+        <span>Camera zoom {zoomPercent}%</span>
         <span>
           Snap {metersToDisplay(gridSize, units).toFixed(2)} {unitLabel(units)}
         </span>
-        <span>Zoom {zoomPercent}%</span>
       </div>
     </div>
   )

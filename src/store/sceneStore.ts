@@ -30,6 +30,8 @@ export interface SceneStore {
   document: SceneDocument
   past: string[]
   future: string[]
+  /** Bumped on undo/redo so views can reset in-progress draft UI. */
+  historyNonce: number
   selection: SceneElementRef[]
   activeLevelId: string
   gridSize: number
@@ -84,6 +86,7 @@ export const useSceneStore = create<SceneStore>((set, get) => {
     document: initial,
     past: [],
     future: [],
+    historyNonce: 0,
     selection: [],
     activeLevelId,
     gridSize: 0.5,
@@ -99,7 +102,14 @@ export const useSceneStore = create<SceneStore>((set, get) => {
         const future = [JSON.stringify(state.document), ...state.future]
         const past = state.past.slice(0, -1)
         const document = JSON.parse(prevJson) as SceneDocument
-        return { ...state, document, past, future, selection: [] }
+        return {
+          ...state,
+          document,
+          past,
+          future,
+          selection: [],
+          historyNonce: state.historyNonce + 1,
+        }
       }),
 
     redo: () =>
@@ -108,7 +118,14 @@ export const useSceneStore = create<SceneStore>((set, get) => {
         const [nextJson, ...future] = state.future
         const past = [...state.past, JSON.stringify(state.document)]
         const document = JSON.parse(nextJson) as SceneDocument
-        return { ...state, document, past, future, selection: [] }
+        return {
+          ...state,
+          document,
+          past,
+          future,
+          selection: [],
+          historyNonce: state.historyNonce + 1,
+        }
       }),
 
     setUnits: (units) =>
@@ -181,6 +198,7 @@ export const useSceneStore = create<SceneStore>((set, get) => {
         document: cloneDoc(doc),
         past: [],
         future: [],
+        historyNonce: 0,
         selection: [],
         activeLevelId: doc.levels[0]?.id ?? '',
       }),

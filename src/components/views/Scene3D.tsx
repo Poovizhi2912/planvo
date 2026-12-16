@@ -17,6 +17,20 @@ import { useElementPicker } from './useElementPicker'
 import { FirstPersonExplorer } from './FirstPersonExplorer'
 import { OpeningMeshes } from './OpeningMeshes'
 
+/** World origin — default orbit target and grid center. */
+const ORBIT_TARGET: [number, number, number] = [0, 0, 0]
+
+const MIN_ORBIT_DISTANCE = 4
+const MAX_ORBIT_DISTANCE = 72
+const MIN_ORTHO_ZOOM = 10
+const MAX_ORTHO_ZOOM = 96
+
+/** Default perspective / ortho camera positions (looking at origin). */
+const DEFAULT_PERSPECTIVE_POSITION: [number, number, number] = [14, 11, 14]
+const DEFAULT_ORTHO_POSITION: [number, number, number] = [18, 22, 18]
+const DEFAULT_ORTHO_ZOOM = 42
+const EXPLORE_SPAWN: [number, number, number] = [0, 1.65, 0]
+
 function ClipPlaneSync({ enabled }: { enabled: boolean }) {
   const { gl } = useThree()
   useEffect(() => {
@@ -30,7 +44,7 @@ function NonInteractiveGrid() {
   useLayoutEffect(() => {
     if (ref.current) setNonPickable(ref.current)
   }, [])
-  return <gridHelper ref={ref} args={[80, 80, '#334155', '#1e293b']} position={[6, 0, 4]} />
+  return <gridHelper ref={ref} args={[80, 80, '#334155', '#1e293b']} position={[0, 0, 0]} />
 }
 
 function WallMeshes({
@@ -202,17 +216,43 @@ function SceneContent() {
       <NonInteractiveGrid />
 
       {exploreMode ? (
-        <PerspectiveCamera makeDefault position={[6, 1.65, 4]} fov={70} near={0.1} far={500} />
+        <PerspectiveCamera
+          makeDefault
+          position={EXPLORE_SPAWN}
+          fov={70}
+          near={0.1}
+          far={500}
+        />
       ) : projection === 'orthographic' ? (
-        <OrthographicCamera makeDefault position={[14, 20, 14]} zoom={42} near={0.1} far={500} />
+        <OrthographicCamera
+          makeDefault
+          position={DEFAULT_ORTHO_POSITION}
+          zoom={DEFAULT_ORTHO_ZOOM}
+          near={0.1}
+          far={500}
+        />
       ) : (
-        <PerspectiveCamera makeDefault position={[14, 14, 14]} fov={45} near={0.1} far={500} />
+        <PerspectiveCamera
+          makeDefault
+          position={DEFAULT_PERSPECTIVE_POSITION}
+          fov={45}
+          near={0.1}
+          far={500}
+        />
       )}
 
       {exploreMode ? (
         <FirstPersonExplorer active />
       ) : (
-        <OrbitControls makeDefault target={[6, 1.5, 4]} maxPolarAngle={Math.PI / 2.05} />
+        <OrbitControls
+          makeDefault
+          target={ORBIT_TARGET}
+          maxPolarAngle={Math.PI / 2.05}
+          minDistance={MIN_ORBIT_DISTANCE}
+          maxDistance={MAX_ORBIT_DISTANCE}
+          minZoom={MIN_ORTHO_ZOOM}
+          maxZoom={MAX_ORTHO_ZOOM}
+        />
       )}
 
       {visibleLevels.map((level) => {
@@ -347,7 +387,7 @@ function SceneContent() {
       {clip.enabled && (
         <mesh
           ref={(m) => m && setNonPickable(m)}
-          position={[6, clip.height, 4]}
+          position={[0, clip.height, 0]}
           rotation={[-Math.PI / 2, 0, 0]}
         >
           <planeGeometry args={[24, 16]} />

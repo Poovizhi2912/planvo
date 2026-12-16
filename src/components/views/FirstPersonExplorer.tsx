@@ -5,7 +5,7 @@ import * as THREE from 'three'
 
 const MOVE_SPEED = 4.2
 const EYE_HEIGHT = 1.65
-const SPAWN = new THREE.Vector3(6, EYE_HEIGHT, 4)
+const SPAWN = new THREE.Vector3(0, EYE_HEIGHT, 0)
 
 const movement = { forward: false, back: false, left: false, right: false }
 
@@ -25,7 +25,7 @@ function MovementDriver({ active }: { active: boolean }) {
   useEffect(() => {
     if (!active) return
     camera.position.copy(SPAWN)
-    const lookAt = new THREE.Vector3(SPAWN.x + 1, EYE_HEIGHT, SPAWN.z)
+    const lookAt = new THREE.Vector3(1, EYE_HEIGHT, 0)
     camera.lookAt(lookAt)
   }, [active, camera])
 

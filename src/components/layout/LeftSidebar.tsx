@@ -125,7 +125,7 @@ export function LeftSidebar() {
         )}
         {planTool === 'wall' && (
           <p className="tool-hint">
-            Click to draw a continuous wall. Right-click to stop.
+            Click to draw a continuous wall. Tab to type dimensions · Enter to place · Right-click to stop.
           </p>
         )}
         {planTool === 'door' && (

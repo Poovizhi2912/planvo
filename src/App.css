@@ -632,6 +632,67 @@
   pointer-events: none;
 }
 
+.plan-draft-bar {
+  position: absolute;
+  left: 50%;
+  transform: translateX(-50%);
+  top: 0.75rem;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: center;
+  gap: 0.85rem 1.25rem;
+  padding: 0.45rem 1.1rem;
+  background: var(--card);
+  border: 1px solid var(--border);
+  border-radius: 999px;
+  box-shadow: var(--shadow);
+  font-family: var(--mono);
+  font-size: 0.72rem;
+  color: var(--muted);
+  z-index: 5;
+  pointer-events: auto;
+}
+
+.plan-draft-field {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.35rem;
+  cursor: text;
+}
+
+.plan-draft-field-length {
+  color: var(--rust-dark);
+  font-weight: 600;
+}
+
+.plan-draft-input {
+  width: 4.25rem;
+  padding: 0.15rem 0.35rem;
+  border: 1px solid var(--border);
+  border-radius: 4px;
+  background: var(--plan-bg);
+  color: var(--text);
+  font-family: inherit;
+  font-size: inherit;
+  font-weight: 500;
+}
+
+.plan-draft-input:focus {
+  outline: 2px solid var(--rust);
+  outline-offset: 1px;
+  border-color: var(--rust);
+}
+
+.plan-draft-input-length {
+  color: var(--rust-dark);
+}
+
+.plan-draft-unit {
+  font-size: 0.65rem;
+  opacity: 0.85;
+}
+
 .plan-statusbar {
   position: absolute;
   left: 50%;
