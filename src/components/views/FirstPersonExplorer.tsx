@@ -9,13 +9,6 @@ const SPAWN = new THREE.Vector3(0, EYE_HEIGHT, 0)
 
 const movement = { forward: false, back: false, left: false, right: false }
 
-function isTypingTarget(target: EventTarget | null): boolean {
-  if (!(target instanceof HTMLElement)) return false
-  if (target.isContentEditable) return true
-  const tag = target.tagName
-  return tag === 'INPUT' || tag === 'TEXTAREA' || tag === 'SELECT'
-}
-
 function bindMovementKey(code: string, down: boolean) {
   if (code === 'KeyW' || code === 'ArrowUp') movement.forward = down
   if (code === 'KeyS' || code === 'ArrowDown') movement.back = down
@@ -23,24 +16,23 @@ function bindMovementKey(code: string, down: boolean) {
   if (code === 'KeyD' || code === 'ArrowRight') movement.right = down
 }
 
-function MovementDriver() {
-  const { camera, gl } = useThree()
+function MovementDriver({ active }: { active: boolean }) {
+  const { camera } = useThree()
   const dir = useRef(new THREE.Vector3())
   const right = useRef(new THREE.Vector3())
   const deltaMove = useRef(new THREE.Vector3())
 
   useEffect(() => {
+    if (!active) return
     camera.position.copy(SPAWN)
     const lookAt = new THREE.Vector3(1, EYE_HEIGHT, 0)
     camera.lookAt(lookAt)
-  }, [camera])
+  }, [active, camera])
 
   useEffect(() => {
+    if (!active) return
     const onKeyDown = (e: KeyboardEvent) => {
-      if (e.code === 'Escape' || isTypingTarget(e.target)) return
-      const locked = document.pointerLockElement === gl.domElement
-      const hovering = gl.domElement.matches(':hover')
-      if (!locked && !hovering) return
+      if (e.code === 'Escape') return
       bindMovementKey(e.code, true)
     }
     const onKeyUp = (e: KeyboardEvent) => bindMovementKey(e.code, false)
@@ -51,9 +43,10 @@ function MovementDriver() {
       window.removeEventListener('keyup', onKeyUp)
       movement.forward = movement.back = movement.left = movement.right = false
     }
-  }, [gl])
+  }, [active])
 
   useFrame((_, dt) => {
+    if (!active) return
     const moving =
       movement.forward || movement.back || movement.left || movement.right
     if (!moving) return
@@ -80,10 +73,11 @@ function MovementDriver() {
   return null
 }
 
-export function FirstPersonExplorer() {
+export function FirstPersonExplorer({ active }: { active: boolean }) {
+  if (!active) return null
   return (
     <>
-      <MovementDriver />
+      <MovementDriver active={active} />
       <PointerLockControls makeDefault />
     </>
   )

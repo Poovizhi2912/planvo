@@ -25,6 +25,8 @@ const MAX_ORBIT_DISTANCE = 72
 const MIN_ORTHO_ZOOM = 10
 const MAX_ORTHO_ZOOM = 96
 
+/** Default perspective orbit (origin target). */
+const DEFAULT_PERSPECTIVE_POSITION: [number, number, number] = [14, 11, 14]
 /** Top-down plan-like orthographic view centered on origin. */
 const DEFAULT_ORTHO_POSITION: [number, number, number] = [0, 36, 0]
 const DEFAULT_ORTHO_ROTATION: [number, number, number] = [-Math.PI / 2, 0, 0]
@@ -199,7 +201,7 @@ function SceneContent() {
   const selection = useSceneStore((s) => s.selection)
   const clip = useUiStore((s) => s.clip)
   const projection = useUiStore((s) => s.projection)
-  const walk = projection === 'perspective'
+  const exploreMode = useUiStore((s) => s.exploreMode)
   const onPick = useElementPicker()
 
   const clipPlane = useMemo(() => {
@@ -217,7 +219,7 @@ function SceneContent() {
       <directionalLight position={[12, 18, 8]} intensity={1.1} castShadow />
       <NonInteractiveGrid />
 
-      {walk ? (
+      {exploreMode ? (
         <PerspectiveCamera
           makeDefault
           position={EXPLORE_SPAWN}
@@ -225,7 +227,7 @@ function SceneContent() {
           near={0.1}
           far={500}
         />
-      ) : (
+      ) : projection === 'orthographic' ? (
         <OrthographicCamera
           makeDefault
           position={DEFAULT_ORTHO_POSITION}
@@ -234,10 +236,18 @@ function SceneContent() {
           near={0.1}
           far={500}
         />
+      ) : (
+        <PerspectiveCamera
+          makeDefault
+          position={DEFAULT_PERSPECTIVE_POSITION}
+          fov={45}
+          near={0.1}
+          far={500}
+        />
       )}
 
-      {walk ? (
-        <FirstPersonExplorer />
+      {exploreMode ? (
+        <FirstPersonExplorer active />
       ) : (
         <OrbitControls
           makeDefault
@@ -398,8 +408,6 @@ function SceneContent() {
 }
 
 export function Scene3DView() {
-  const walk = useUiStore((s) => s.projection === 'perspective')
-
   return (
     <div className="view-panel view-panel-3d">
       <div className="view-canvas-host">
@@ -410,16 +418,13 @@ export function Scene3DView() {
           resize={{ scroll: false, debounce: { scroll: 50, resize: 0 } }}
           events={createSceneEventManager}
           onPointerMissed={(e) => {
-            if (useUiStore.getState().projection === 'perspective') return
+            if (useUiStore.getState().exploreMode) return
             if (e.button === 0) useSceneStore.getState().clearSelection()
           }}
         >
           <SceneContent />
         </Canvas>
       </div>
-      {walk && (
-        <p className="view-3d-hint">Click the 3D view to look around · WASD to move</p>
-      )}
     </div>
   )
 }

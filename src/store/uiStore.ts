@@ -31,6 +31,7 @@ export interface UiStore {
   roomDraftCount: number
   finishRoomSignal: number
   cancelDrawSignal: number
+  exploreMode: boolean
   /** Preset used while the Room tool places a closed wall loop. */
   roomShapePreset: RoomShapeId | null
   roomShapesOpen: boolean
@@ -49,6 +50,7 @@ export interface UiStore {
   setRoomDraftCount: (n: number) => void
   signalFinishRoom: () => void
   signalCancelDraw: () => void
+  setExploreMode: (enabled: boolean) => void
   setRoomShapePreset: (id: RoomShapeId) => void
   closeRoomShapes: () => void
 }
@@ -69,6 +71,7 @@ export const useUiStore = create<UiStore>((set) => ({
   roomDraftCount: 0,
   finishRoomSignal: 0,
   cancelDrawSignal: 0,
+  exploreMode: false,
   roomShapePreset: null,
   roomShapesOpen: false,
 
@@ -91,6 +94,7 @@ export const useUiStore = create<UiStore>((set) => ({
   setRoomDraftCount: (n) => set({ roomDraftCount: n }),
   signalFinishRoom: () => set((s) => ({ finishRoomSignal: s.finishRoomSignal + 1 })),
   signalCancelDraw: () => set((s) => ({ cancelDrawSignal: s.cancelDrawSignal + 1 })),
+  setExploreMode: (enabled) => set({ exploreMode: enabled }),
   setRoomShapePreset: (id) => set({ roomShapePreset: id, roomShapesOpen: true }),
   closeRoomShapes: () => set({ roomShapesOpen: false, roomShapePreset: null }),
 }))

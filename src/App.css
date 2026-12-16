@@ -276,22 +276,28 @@
   line-height: 1.35;
 }
 
-.view-3d-hint {
+.explore-hint {
   position: absolute;
   left: 50%;
   bottom: 1.25rem;
   transform: translateX(-50%);
-  z-index: 16;
-  margin: 0;
-  padding: 0.45rem 0.9rem;
+  z-index: 15;
+  display: flex;
+  align-items: center;
+  gap: 0.75rem;
+  padding: 0.5rem 0.85rem;
   background: rgba(255, 255, 255, 0.94);
   border: 1px solid var(--border);
   border-radius: 999px;
   box-shadow: var(--shadow-card);
+  pointer-events: auto;
+}
+
+.explore-hint p {
+  margin: 0;
   font-size: 0.78rem;
   color: var(--text);
   white-space: nowrap;
-  pointer-events: none;
 }
 
 .card-head {

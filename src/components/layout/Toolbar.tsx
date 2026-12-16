@@ -17,6 +17,17 @@ export function Toolbar() {
   const setViewMode = useUiStore((s) => s.setViewMode)
   const projection = useUiStore((s) => s.projection)
   const setProjection = useUiStore((s) => s.setProjection)
+  const exploreMode = useUiStore((s) => s.exploreMode)
+  const setExploreMode = useUiStore((s) => s.setExploreMode)
+
+  const toggleExplore = () => {
+    if (exploreMode) {
+      setExploreMode(false)
+      return
+    }
+    setViewMode('3d')
+    setExploreMode(true)
+  }
 
   const onImport = async (file: File) => {
     loadDocument(parseSceneJson(await file.text()))
@@ -58,12 +69,21 @@ export function Toolbar() {
           <input
             type="checkbox"
             checked={projection === 'orthographic'}
+            disabled={exploreMode}
             onChange={(e) =>
               setProjection(e.target.checked ? 'orthographic' : 'perspective')
             }
           />
           Ortho
         </label>
+        <button
+          type="button"
+          className={exploreMode ? 'btn-rust active' : 'btn-outline'}
+          onClick={toggleExplore}
+          title="First-person walkthrough (3D)"
+        >
+          {exploreMode ? 'Exit explore' : 'Explore'}
+        </button>
       </div>
 
       <div className="topbar-right" aria-label="Export">
