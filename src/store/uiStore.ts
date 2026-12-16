@@ -1,0 +1,86 @@
+import { create } from 'zustand'
+import type { CameraProjection, ClipSettings, ViewMode } from '../model/types'
+import type { Vec2 } from '../model/types'
+
+export type PlanTool =
+  | 'select'
+  | 'wall'
+  | 'column'
+  | 'beam'
+  | 'door'
+  | 'window'
+  | 'stair'
+  | 'asset'
+  | 'measure'
+  | 'room'
+  | 'eraser'
+
+export interface UiStore {
+  viewMode: ViewMode
+  projection: CameraProjection
+  clip: ClipSettings
+  showDimensions: boolean
+  showAxisGuides: boolean
+  showSnapGrid: boolean
+  showStructural: boolean
+  showRoofOverhang: boolean
+  planTool: PlanTool
+
+  cursorWorld: Vec2 | null
+  zoomPercent: number
+  roomDraftCount: number
+  finishRoomSignal: number
+  cancelDrawSignal: number
+  exploreMode: boolean
+
+  setViewMode: (mode: ViewMode) => void
+  setProjection: (p: CameraProjection) => void
+  setClip: (patch: Partial<ClipSettings>) => void
+  setShowDimensions: (v: boolean) => void
+  setShowAxisGuides: (v: boolean) => void
+  setShowSnapGrid: (v: boolean) => void
+  setShowStructural: (v: boolean) => void
+  setShowRoofOverhang: (v: boolean) => void
+  setPlanTool: (tool: PlanTool) => void
+  setCursorWorld: (p: Vec2 | null) => void
+  setZoomPercent: (z: number) => void
+  setRoomDraftCount: (n: number) => void
+  signalFinishRoom: () => void
+  signalCancelDraw: () => void
+  setExploreMode: (enabled: boolean) => void
+}
+
+export const useUiStore = create<UiStore>((set) => ({
+  viewMode: '2d',
+  projection: 'perspective',
+  clip: { enabled: false, height: 1.5 },
+  showDimensions: true,
+  showAxisGuides: true,
+  showSnapGrid: true,
+  showStructural: true,
+  showRoofOverhang: true,
+  planTool: 'select',
+
+  cursorWorld: null,
+  zoomPercent: 100,
+  roomDraftCount: 0,
+  finishRoomSignal: 0,
+  cancelDrawSignal: 0,
+  exploreMode: false,
+
+  setViewMode: (mode) => set({ viewMode: mode }),
+  setProjection: (p) => set({ projection: p }),
+  setClip: (patch) => set((s) => ({ clip: { ...s.clip, ...patch } })),
+  setShowDimensions: (v) => set({ showDimensions: v }),
+  setShowAxisGuides: (v) => set({ showAxisGuides: v }),
+  setShowSnapGrid: (v) => set({ showSnapGrid: v }),
+  setShowStructural: (v) => set({ showStructural: v }),
+  setShowRoofOverhang: (v) => set({ showRoofOverhang: v }),
+  setPlanTool: (tool) => set({ planTool: tool }),
+  setCursorWorld: (p) => set({ cursorWorld: p }),
+  setZoomPercent: (z) => set({ zoomPercent: z }),
+  setRoomDraftCount: (n) => set({ roomDraftCount: n }),
+  signalFinishRoom: () => set((s) => ({ finishRoomSignal: s.finishRoomSignal + 1 })),
+  signalCancelDraw: () => set((s) => ({ cancelDrawSignal: s.cancelDrawSignal + 1 })),
+  setExploreMode: (enabled) => set({ exploreMode: enabled }),
+}))

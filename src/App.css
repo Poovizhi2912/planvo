@@ -1,0 +1,672 @@
+.app-shell {
+  display: flex;
+  flex-direction: column;
+  height: 100vh;
+  overflow: hidden;
+  background: var(--paper);
+}
+
+/* ── Top bar ── */
+.atelier-topbar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 1rem;
+  padding: 0.55rem 1rem;
+  background: var(--card);
+  border-bottom: 1px solid var(--border);
+  box-shadow: 0 1px 0 rgba(255, 255, 255, 0.8) inset;
+  z-index: 20;
+}
+
+.topbar-left {
+  display: flex;
+  align-items: center;
+  gap: 1rem;
+  min-width: 0;
+}
+
+.app-title {
+  display: flex;
+  flex-direction: column;
+  line-height: 1.15;
+}
+
+.app-title strong {
+  font-size: 0.95rem;
+  color: var(--text);
+}
+
+.app-title span {
+  font-size: 0.65rem;
+  color: var(--muted);
+  font-family: var(--mono);
+}
+
+.project-name {
+  margin: 0;
+  font-size: 0.8rem;
+  color: var(--muted);
+  white-space: nowrap;
+  cursor: text;
+  border-radius: 6px;
+  padding: 0.1rem 0.35rem;
+}
+
+.project-name:hover {
+  background: var(--paper-deep);
+}
+
+.project-name-input {
+  border: 1px solid var(--rust);
+  background: #fff;
+  color: var(--text);
+  font: inherit;
+  min-width: 8rem;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  max-width: 220px;
+}
+
+.history-btns {
+  display: flex;
+  gap: 0.25rem;
+}
+
+.history-btns button {
+  width: 2rem;
+  height: 2rem;
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  background: #fff;
+  cursor: pointer;
+  font-size: 1rem;
+  color: var(--text);
+}
+
+.history-btns button:disabled {
+  opacity: 0.4;
+  cursor: not-allowed;
+}
+
+.view-mode {
+  display: flex;
+  align-items: center;
+  gap: 0.35rem;
+  padding: 0.25rem;
+  background: var(--paper-deep);
+  border-radius: 12px;
+  border: 1px solid var(--border);
+}
+
+.view-mode button {
+  font: inherit;
+  font-size: 0.78rem;
+  padding: 0.4rem 0.75rem;
+  border: none;
+  border-radius: 9px;
+  background: transparent;
+  color: var(--muted);
+  cursor: pointer;
+}
+
+.view-mode button.active {
+  background: var(--rust);
+  color: #fff;
+}
+
+.ortho-toggle {
+  display: flex;
+  align-items: center;
+  gap: 0.3rem;
+  font-size: 0.75rem;
+  color: var(--muted);
+  padding: 0 0.35rem 0 0.5rem;
+  border-left: 1px solid var(--border);
+  margin-left: 0.15rem;
+}
+
+.topbar-right {
+  display: flex;
+  align-items: center;
+  gap: 0.4rem;
+  flex-wrap: wrap;
+  justify-content: flex-end;
+}
+
+.topbar-right .unit {
+  font: inherit;
+  font-size: 0.75rem;
+  width: 2rem;
+  height: 2rem;
+  border-radius: 8px;
+  border: 1px solid var(--border);
+  background: #fff;
+  cursor: pointer;
+}
+
+.topbar-right .unit.active {
+  background: var(--rust-soft);
+  border-color: var(--rust);
+  color: var(--rust-dark);
+  font-weight: 600;
+}
+
+.btn-outline,
+.btn-rust,
+.btn-ghost {
+  font: inherit;
+  font-size: 0.78rem;
+  padding: 0.45rem 0.85rem;
+  border-radius: 10px;
+  cursor: pointer;
+  white-space: nowrap;
+}
+
+.btn-outline {
+  border: 1px solid var(--rust);
+  background: #fff;
+  color: var(--rust-dark);
+}
+
+.btn-rust {
+  border: 1px solid var(--rust-dark);
+  background: var(--rust);
+  color: #fff;
+}
+
+.btn-ghost {
+  border: 1px solid var(--border);
+  background: transparent;
+  color: var(--muted);
+}
+
+/* ── Editor stage ── */
+.editor-stage {
+  position: relative;
+  flex: 1;
+  min-height: 0;
+  background: var(--plan-bg);
+}
+
+.viewport-split {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  height: 100%;
+  gap: 1px;
+  background: var(--border);
+}
+
+/* ── Floating side panels ── */
+.atelier-float {
+  position: absolute;
+  top: 0.75rem;
+  bottom: 0.75rem;
+  width: 220px;
+  display: flex;
+  flex-direction: column;
+  gap: 0.65rem;
+  overflow-y: auto;
+  z-index: 10;
+  pointer-events: none;
+}
+
+.atelier-float > * {
+  pointer-events: auto;
+}
+
+.atelier-left {
+  left: 0.75rem;
+  overflow: hidden;
+  min-height: 0;
+  /* Grid keeps the Levels card from collapsing when Drafting + Plan Layers are tall */
+  display: grid;
+  grid-template-rows: auto minmax(8.5rem, 1fr) auto;
+}
+
+.atelier-right {
+  right: 0.75rem;
+  width: 248px;
+}
+
+.atelier-card {
+  background: var(--card);
+  border: 1px solid var(--border);
+  border-radius: 14px;
+  padding: 0.75rem 0.85rem;
+  box-shadow: var(--shadow);
+  backdrop-filter: blur(8px);
+}
+
+.atelier-card h2 {
+  margin: 0 0 0.55rem;
+  font-size: 0.68rem;
+  text-transform: uppercase;
+  letter-spacing: 0.08em;
+  color: var(--muted);
+  font-weight: 600;
+}
+
+.tool-grid {
+  display: grid;
+  grid-template-columns: repeat(2, 1fr);
+  gap: 0.35rem;
+}
+
+.tool-tile {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 0.15rem;
+  padding: 0.45rem 0.25rem;
+  border: 1px solid var(--border);
+  border-radius: 10px;
+  background: #fff;
+  cursor: pointer;
+  font: inherit;
+  color: var(--text);
+}
+
+.tool-tile.active {
+  border-color: var(--rust);
+  background: var(--rust-soft);
+  box-shadow: 0 0 0 1px var(--rust);
+}
+
+.tool-glyph {
+  font-size: 1rem;
+  line-height: 1;
+  color: var(--rust);
+}
+
+.tool-label {
+  font-size: 0.65rem;
+  color: var(--muted);
+}
+
+.draft-actions {
+  display: flex;
+  gap: 0.35rem;
+  margin-top: 0.5rem;
+}
+
+.tool-hint {
+  margin: 0.5rem 0 0;
+  font-size: 0.72rem;
+  color: var(--muted);
+  line-height: 1.35;
+}
+
+.explore-hint {
+  position: absolute;
+  left: 50%;
+  bottom: 1.25rem;
+  transform: translateX(-50%);
+  z-index: 15;
+  display: flex;
+  align-items: center;
+  gap: 0.75rem;
+  padding: 0.5rem 0.85rem;
+  background: rgba(255, 255, 255, 0.94);
+  border: 1px solid var(--border);
+  border-radius: 999px;
+  box-shadow: var(--shadow-card);
+  pointer-events: auto;
+}
+
+.explore-hint p {
+  margin: 0;
+  font-size: 0.78rem;
+  color: var(--text);
+  white-space: nowrap;
+}
+
+.card-head {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 0.5rem;
+  margin-bottom: 0.55rem;
+}
+
+.card-head h2 {
+  margin: 0;
+}
+
+.card-head-meta {
+  font-size: 0.68rem;
+  color: var(--muted);
+  text-transform: none;
+  letter-spacing: normal;
+  font-weight: 500;
+}
+
+.atelier-card-levels {
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+}
+
+.atelier-card-levels .card-head {
+  flex-shrink: 0;
+}
+
+.level-list-scroll {
+  flex: 1;
+  min-height: 5rem;
+  overflow-y: auto;
+  overflow-x: hidden;
+  margin-right: -0.35rem;
+  padding-right: 0.35rem;
+  -webkit-overflow-scrolling: touch;
+}
+
+.level-list {
+  list-style: none;
+  padding: 0;
+  margin: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 0.35rem;
+}
+
+.level-row {
+  width: 100%;
+  text-align: left;
+  border: 1px solid var(--border);
+  border-radius: 10px;
+  background: #fff;
+  font: inherit;
+  font-size: 0.72rem;
+  display: flex;
+  flex-direction: row;
+  align-items: stretch;
+  gap: 0;
+  overflow: hidden;
+}
+
+.level-row-select {
+  flex: 1;
+  min-width: 0;
+  text-align: left;
+  border: none;
+  border-radius: 0;
+  padding: 0.45rem 0.55rem;
+  background: transparent;
+  cursor: pointer;
+  font: inherit;
+  font-size: inherit;
+  color: inherit;
+  display: flex;
+  flex-direction: row;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.5rem;
+}
+
+.level-vis-toggle {
+  flex-shrink: 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 2.1rem;
+  padding: 0;
+  border: none;
+  border-left: 1px solid var(--border);
+  background: var(--paper-deep);
+  cursor: pointer;
+  color: var(--muted);
+}
+
+.level-vis-toggle.is-visible {
+  color: var(--rust-dark);
+  background: var(--rust-soft);
+}
+
+.level-vis-toggle:hover {
+  background: var(--rust-soft);
+}
+
+.level-row-name {
+  flex: 1;
+  min-width: 0;
+  text-align: left;
+}
+
+.level-row-name input {
+  font: inherit;
+  font-size: inherit;
+  border: 1px solid var(--rust);
+  border-radius: 6px;
+  padding: 0.1rem 0.25rem;
+  width: min(100%, 9rem);
+  background: #fff;
+}
+
+.btn-add-level {
+  width: 100%;
+  margin-top: 0.55rem;
+  font-weight: 600;
+  flex-shrink: 0;
+}
+
+.level-list li.active .level-row {
+  background: #fff4e8;
+  border-color: #e8a86b;
+}
+
+.level-elev {
+  font-family: var(--mono);
+  font-size: 0.65rem;
+  color: var(--muted);
+  flex-shrink: 0;
+}
+
+.atelier-toggle {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  font-size: 0.78rem;
+  padding: 0.35rem 0;
+  border-bottom: 1px solid var(--border);
+  cursor: pointer;
+}
+
+.atelier-toggle:last-child {
+  border-bottom: none;
+}
+
+.atelier-toggle input {
+  accent-color: var(--rust);
+  width: 2rem;
+  height: 1.1rem;
+}
+
+/* ── Inspector ── */
+.inspector-selection {
+  font-size: 0.85rem;
+  font-weight: 600;
+  margin: 0 0 0.65rem;
+}
+
+.inspector-empty,
+.inspector-meta {
+  font-size: 0.78rem;
+  color: var(--muted);
+  margin: 0;
+}
+
+.field-grid {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 0.45rem;
+  margin-bottom: 0.5rem;
+}
+
+.inspector-field {
+  display: flex;
+  flex-direction: column;
+  gap: 0.2rem;
+  font-size: 0.72rem;
+  color: var(--muted);
+}
+
+.inspector-field.full {
+  margin-top: 0.35rem;
+}
+
+.inspector-field input {
+  font: inherit;
+  font-family: var(--mono);
+  font-size: 0.78rem;
+  padding: 0.35rem 0.45rem;
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  background: #fff;
+  color: var(--text);
+  width: 100%;
+}
+
+.unit-suffix {
+  font-size: 0.65rem;
+  color: var(--muted);
+}
+
+.summary-metrics {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 0.5rem;
+  margin-bottom: 0.65rem;
+}
+
+.summary-metrics span {
+  display: block;
+  font-size: 0.68rem;
+  color: var(--muted);
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+}
+
+.summary-metrics strong {
+  font-family: var(--mono);
+  font-size: 1rem;
+  color: var(--text);
+}
+
+.summary-breakdown {
+  list-style: none;
+  padding: 0;
+  margin: 0;
+  font-size: 0.8rem;
+}
+
+.summary-breakdown li {
+  display: flex;
+  justify-content: space-between;
+  padding: 0.25rem 0;
+  border-bottom: 1px dashed var(--border);
+}
+
+.summary-breakdown li:last-child {
+  border-bottom: none;
+}
+
+/* ── Plan / 3D views ── */
+.view-panel {
+  position: relative;
+  height: 100%;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+  background: var(--plan-bg);
+}
+
+.plan-view-host {
+  flex: 1;
+  min-height: 0;
+  width: 100%;
+  position: relative;
+}
+
+.plan-svg {
+  display: block;
+  width: 100%;
+  height: 100%;
+  touch-action: none;
+}
+
+.plan-cursor-select {
+  cursor: default;
+}
+
+.plan-cursor-draw {
+  cursor: crosshair;
+}
+
+.plan-cursor-eraser {
+  cursor: not-allowed;
+}
+
+.edit-handle {
+  fill: #fff;
+  stroke: var(--rust);
+  stroke-width: 2;
+  cursor: grab;
+}
+
+.plan-label {
+  font-size: 11px;
+  fill: var(--muted);
+  pointer-events: none;
+}
+
+.dim-label {
+  font-family: var(--mono);
+  font-size: 10px;
+  fill: var(--rust-dark);
+  pointer-events: none;
+}
+
+.axis-label {
+  font-family: var(--mono);
+  font-size: 9px;
+  fill: var(--muted);
+  pointer-events: none;
+}
+
+.plan-statusbar {
+  position: absolute;
+  left: 50%;
+  transform: translateX(-50%);
+  bottom: 0.75rem;
+  display: flex;
+  gap: 1.25rem;
+  padding: 0.4rem 1rem;
+  background: var(--card);
+  border: 1px solid var(--border);
+  border-radius: 999px;
+  box-shadow: var(--shadow);
+  font-family: var(--mono);
+  font-size: 0.68rem;
+  color: var(--muted);
+  z-index: 5;
+  pointer-events: none;
+}
+
+.view-canvas-host {
+  flex: 1;
+  min-height: 0;
+  width: 100%;
+  height: 100%;
+  position: relative;
+}
+
+.view-canvas-host .view-canvas,
+.view-canvas-host canvas {
+  position: absolute !important;
+  inset: 0;
+  width: 100% !important;
+  height: 100% !important;
+  display: block;
+}

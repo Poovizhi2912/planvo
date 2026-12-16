@@ -1,0 +1,144 @@
+/** Internal storage is always meters; display uses `document.units`. */
+
+export type UnitSystem = 'meters' | 'feet'
+
+export type ElementKind =
+  | 'wall'
+  | 'shape'
+  | 'structuralMember'
+  | 'opening'
+  | 'stair'
+  | 'roof'
+  | 'asset'
+
+export interface Vec2 {
+  x: number
+  y: number
+}
+
+export interface SceneMetadata {
+  name: string
+  createdAt: string
+  modifiedAt: string
+}
+
+export interface Level {
+  id: string
+  name: string
+  /** Floor slab elevation (m) */
+  elevation: number
+  /** Floor-to-floor height (m) */
+  height: number
+  visible: boolean
+}
+
+export interface Wall {
+  id: string
+  levelId: string
+  start: Vec2
+  end: Vec2
+  thickness: number
+  height: number
+  name?: string
+}
+
+export interface Shape {
+  id: string
+  levelId: string
+  /** Closed polygon footprint (m) */
+  points: Vec2[]
+  name: string
+  /** Space usage category */
+  kind: 'room' | 'zone' | 'slab'
+  elevation?: number
+  extrudeHeight?: number
+}
+
+export type StructuralMemberKind = 'column' | 'beam' | 'brace'
+
+export interface StructuralMember {
+  id: string
+  levelId: string
+  kind: StructuralMemberKind
+  start: Vec2
+  end: Vec2
+  width: number
+  depth: number
+  name?: string
+}
+
+export type OpeningKind = 'door' | 'window' | 'opening'
+
+export interface Opening {
+  id: string
+  wallId: string
+  kind: OpeningKind
+  /** Distance along wall from start (m) */
+  offset: number
+  width: number
+  height: number
+  sillHeight: number
+}
+
+export interface Stair {
+  id: string
+  levelId: string
+  origin: Vec2
+  width: number
+  /** Run length along primary axis (m) */
+  run: number
+  /** Total rise to next level (m) */
+  rise: number
+  steps: number
+  rotation: number
+}
+
+export interface Roof {
+  id: string
+  /** Covers footprint on top level */
+  points: Vec2[]
+  pitch: number
+  overhang: number
+  thickness: number
+  levelId: string
+}
+
+export interface PlacedAsset {
+  id: string
+  levelId: string
+  position: Vec2
+  rotation: number
+  scale: number
+  assetId: string
+  label: string
+}
+
+export const SCENE_SCHEMA_VERSION = 1
+
+export interface SceneDocument {
+  schemaVersion: typeof SCENE_SCHEMA_VERSION
+  units: UnitSystem
+  metadata: SceneMetadata
+  levels: Level[]
+  walls: Wall[]
+  shapes: Shape[]
+  structuralMembers: StructuralMember[]
+  openings: Opening[]
+  stairs: Stair[]
+  roofs: Roof[]
+  assets: PlacedAsset[]
+}
+
+export interface SceneElementRef {
+  id: string
+  kind: ElementKind
+}
+
+export type ViewMode = 'split' | '2d' | '3d'
+export type CameraProjection = 'perspective' | 'orthographic'
+
+export interface ClipSettings {
+  enabled: boolean
+  /** World Y plane height (m) */
+  height: number
+}
