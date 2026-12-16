@@ -41,8 +41,7 @@ export function Toolbar() {
     <header className="atelier-topbar">
       <div className="topbar-left">
         <div className="app-title">
-          <strong>Atelier Plan 3D</strong>
-          <span>v1.4</span>
+          <strong>Planvo</strong>
         </div>
         <InlineEditableText
           className="project-name"

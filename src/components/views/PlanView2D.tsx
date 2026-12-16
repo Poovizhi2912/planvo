@@ -930,75 +930,106 @@ export function PlanView2D() {
           const px = -dy
           const py = dx
           const pLen = Math.hypot(px, py) || 1
-          const offX = (px / pLen) * (wall.thickness * 0.42)
-          const offY = (py / pLen) * (wall.thickness * 0.42)
+          const halfT = wall.thickness / 2
+          const nx = px / pLen
+          const ny = py / pLen
+          const at = (along: number, perp: number): Vec2 => ({
+            x: wall.start.x + dx * along + nx * perp,
+            y: wall.start.y + dy * along + ny * perp,
+          })
+          const pickOpening = (e: React.MouseEvent, id: string) => {
+            e.stopPropagation()
+            pick('opening', id, e.ctrlKey || e.metaKey)
+          }
           return wallOpenings.map((op) => {
-            const hinge = {
-              x: wall.start.x + dx * op.offset,
-              y: wall.start.y + dy * op.offset,
-            }
-            const hingeS = toScreen(hinge)
-            const leafEnd = {
-              x: wall.start.x + dx * (op.offset + op.width),
-              y: wall.start.y + dy * (op.offset + op.width),
-            }
-            const leafS = toScreen(leafEnd)
             const opSel = isSelected(selection, op.id, 'opening')
             if (op.kind === 'door') {
-              const midDoor = toScreen({
-                x: wall.start.x + dx * (op.offset + op.width / 2) + offX,
-                y: wall.start.y + dy * (op.offset + op.width / 2) + offY,
-              })
-              const midDoorInner = toScreen({
-                x: wall.start.x + dx * (op.offset + op.width / 2) - offX,
-                y: wall.start.y + dy * (op.offset + op.width / 2) - offY,
-              })
+              const frameBrown = opSel ? '#3b82f6' : '#8b4513'
+              const framePts = [
+                at(op.offset, -halfT),
+                at(op.offset + op.width, -halfT),
+                at(op.offset + op.width, halfT),
+                at(op.offset, halfT),
+              ]
+              const hingeCorner = at(op.offset, halfT)
+              const leafTip = {
+                x: hingeCorner.x + nx * op.width,
+                y: hingeCorner.y + ny * op.width,
+              }
+              const swingEnd = at(op.offset + op.width, halfT)
+              const frameS = framePts.map((p) => toScreen(p))
+              const hingeS = toScreen(hingeCorner)
+              const leafS = toScreen(leafTip)
+              const swingEndS = toScreen(swingEnd)
+              const arcR = op.width * scale
+              const arcPath = `M ${swingEndS.x} ${swingEndS.y} A ${arcR} ${arcR} 0 0 1 ${leafS.x} ${leafS.y}`
+              const cutPad = Math.min(op.width * 0.12, halfT)
+              const cutA = toScreen(at(op.offset + op.width / 2, -halfT - cutPad))
+              const cutB = toScreen(at(op.offset + op.width / 2, halfT + op.width))
+              const cutColor = opSel ? '#22d3ee' : '#0e7490'
               return (
-                <g key={op.id} pointerEvents="none">
+                <g key={op.id}>
+                  <polygon
+                    points={frameS.map((p) => `${p.x},${p.y}`).join(' ')}
+                    fill="#ffffff"
+                    stroke={frameBrown}
+                    strokeWidth={1.2}
+                    className="plan-opening-hit"
+                    onClick={(e) => pickOpening(e, op.id)}
+                  />
+                  <path
+                    d={arcPath}
+                    fill="none"
+                    stroke={frameBrown}
+                    strokeWidth={1.5}
+                    strokeDasharray="5 4"
+                    pointerEvents="none"
+                  />
                   <line
                     x1={hingeS.x}
                     y1={hingeS.y}
                     x2={leafS.x}
                     y2={leafS.y}
-                    stroke={opSel ? '#3b82f6' : '#8b4513'}
-                    strokeWidth={2.5}
+                    stroke={frameBrown}
+                    strokeWidth={1.5}
+                    strokeDasharray="5 4"
+                    pointerEvents="none"
                   />
                   <line
-                    x1={midDoor.x}
-                    y1={midDoor.y}
-                    x2={midDoorInner.x}
-                    y2={midDoorInner.y}
-                    stroke={opSel ? '#60a5fa' : '#6d4c2d'}
-                    strokeWidth={1.25}
+                    x1={cutA.x}
+                    y1={cutA.y}
+                    x2={cutB.x}
+                    y2={cutB.y}
+                    stroke={cutColor}
+                    strokeWidth={2.75}
+                    strokeDasharray="7 5"
+                    strokeLinecap="round"
+                    pointerEvents="none"
                   />
                 </g>
               )
             }
             if (op.kind === 'window') {
-              const a = toScreen({
-                x: wall.start.x + dx * op.offset + offX,
-                y: wall.start.y + dy * op.offset + offY,
-              })
-              const b = toScreen({
-                x: wall.start.x + dx * (op.offset + op.width) + offX,
-                y: wall.start.y + dy * (op.offset + op.width) + offY,
-              })
-              const c = toScreen({
-                x: wall.start.x + dx * (op.offset + op.width) - offX,
-                y: wall.start.y + dy * (op.offset + op.width) - offY,
-              })
-              const d = toScreen({
-                x: wall.start.x + dx * op.offset - offX,
-                y: wall.start.y + dy * op.offset - offY,
-              })
+              const winPts = [
+                at(op.offset, -halfT),
+                at(op.offset + op.width, -halfT),
+                at(op.offset + op.width, halfT),
+                at(op.offset, halfT),
+              ].map((p) => toScreen(p))
+              const a = winPts[0]
+              const b = winPts[1]
+              const c = winPts[2]
+              const d = winPts[3]
               const stroke = opSel ? '#3b82f6' : '#5b9bd5'
               return (
-                <g key={op.id} pointerEvents="none">
+                <g key={op.id}>
                   <polygon
-                    points={`${a.x},${a.y} ${b.x},${b.y} ${c.x},${c.y} ${d.x},${d.y}`}
+                    points={winPts.map((p) => `${p.x},${p.y}`).join(' ')}
                     fill="rgba(91, 155, 213, 0.22)"
                     stroke={stroke}
                     strokeWidth={1.5}
+                    className="plan-opening-hit"
+                    onClick={(e) => pickOpening(e, op.id)}
                   />
                   <line
                     x1={(a.x + c.x) / 2}
@@ -1007,6 +1038,7 @@ export function PlanView2D() {
                     y2={(b.y + d.y) / 2}
                     stroke={stroke}
                     strokeWidth={1}
+                    pointerEvents="none"
                   />
                   <line
                     x1={(a.x + b.x) / 2}
@@ -1015,6 +1047,7 @@ export function PlanView2D() {
                     y2={(c.y + d.y) / 2}
                     stroke={stroke}
                     strokeWidth={1}
+                    pointerEvents="none"
                   />
                 </g>
               )

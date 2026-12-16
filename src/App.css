@@ -604,6 +604,10 @@
   cursor: crosshair;
 }
 
+.plan-opening-hit {
+  cursor: inherit;
+}
+
 .plan-cursor-eraser {
   cursor: not-allowed;
 }
