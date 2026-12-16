@@ -21,6 +21,7 @@ import {
   panCenteredOnOrigin,
   zoomPercentFromScale,
 } from './planViewDefaults'
+import { getKeyboardNavSurface, isTypingTarget, isWasdCode, setKeyboardNavSurface } from './keyboardNav'
 
 const MIN_SCALE = MIN_PLAN_SCALE
 const MAX_SCALE = 120
@@ -596,6 +597,63 @@ export function PlanView2D() {
   ])
 
   useEffect(() => {
+    const keys = { up: false, down: false, left: false, right: false }
+    let raf = 0
+    let last = 0
+
+    const setKey = (code: string, down: boolean) => {
+      if (code === 'KeyW' || code === 'ArrowUp') keys.up = down
+      else if (code === 'KeyS' || code === 'ArrowDown') keys.down = down
+      else if (code === 'KeyA' || code === 'ArrowLeft') keys.left = down
+      else if (code === 'KeyD' || code === 'ArrowRight') keys.right = down
+    }
+
+    const moving = () => keys.up || keys.down || keys.left || keys.right
+
+    const frame = (now: number) => {
+      raf = 0
+      const dt = last ? Math.min(0.05, (now - last) / 1000) : 0
+      last = now
+      const mode = useUiStore.getState().viewMode
+      const surface = getKeyboardNavSurface()
+      const active = surface === '2d' || (surface == null && mode === '2d')
+      if (active && moving() && !dragRef.current && !pendingDragRef.current) {
+        const step = 480 * dt
+        setPan((p) => ({
+          x: p.x + (keys.left ? step : 0) - (keys.right ? step : 0),
+          y: p.y + (keys.up ? step : 0) - (keys.down ? step : 0),
+        }))
+      }
+      if (moving()) raf = requestAnimationFrame(frame)
+      else last = 0
+    }
+
+    const onKeyDown = (e: KeyboardEvent) => {
+      if (isTypingTarget(e.target) || e.metaKey || e.ctrlKey || e.altKey) return
+      if (!isWasdCode(e.code)) return
+      e.preventDefault()
+      setKey(e.code, true)
+      if (!raf) {
+        last = 0
+        raf = requestAnimationFrame(frame)
+      }
+    }
+    const onKeyUp = (e: KeyboardEvent) => setKey(e.code, false)
+    const stop = () => {
+      keys.up = keys.down = keys.left = keys.right = false
+    }
+    window.addEventListener('keydown', onKeyDown)
+    window.addEventListener('keyup', onKeyUp)
+    window.addEventListener('blur', stop)
+    return () => {
+      window.removeEventListener('keydown', onKeyDown)
+      window.removeEventListener('keyup', onKeyUp)
+      window.removeEventListener('blur', stop)
+      if (raf) cancelAnimationFrame(raf)
+    }
+  }, [])
+
+  useEffect(() => {
     setRoomDraftCount(roomPoints.length)
   }, [roomPoints.length, setRoomDraftCount])
 
@@ -1077,7 +1135,13 @@ export function PlanView2D() {
           : '#8b4513'
 
   return (
-    <div className="view-panel">
+    <div
+      className="view-panel"
+      onPointerEnter={() => setKeyboardNavSurface('2d')}
+      onPointerLeave={() => {
+        if (getKeyboardNavSurface() === '2d') setKeyboardNavSurface(null)
+      }}
+    >
       <div ref={hostRef} className="plan-view-host">
         {draftSegment && (
           <PlanDraftDimensionBar
@@ -1591,6 +1655,7 @@ export function PlanView2D() {
         </svg>
       </div>
       <div className="plan-statusbar">
+        <span>WASD to pan</span>
         <span>Camera zoom {zoomPercent}%</span>
         <span>
           Snap {metersToDisplay(gridSize, units).toFixed(2)} {unitLabel(units)}

@@ -1,6 +1,6 @@
 # Atelier Plan 3D (buildApp)
 
-Single-page architectural layout editor: shared **2D plan** and **3D model**, inspector, JSON/GLB export, and first-person **explore** mode.
+Single-page architectural layout editor: shared **2D plan** and **3D model**, inspector, and JSON/GLB export.
 
 This repo implements the **editor slice** of the broader [Buildora](https://github.com) product (auth, projects API, collaboration, AI blueprint, DXF, and room planner live in the full stack elsewhere).
 
@@ -19,8 +19,8 @@ Open the URL Vite prints (default port 5173).
 |------|----------|
 | Scene model | Versioned `SceneDocument` (levels, walls, rooms, structure, openings, stairs, roofs, assets) |
 | 2D plan | Draw/edit walls, rooms, columns, beams, stairs, assets; measure; select + Delete; door/window on walls |
-| 3D view | Extruded geometry, ortho/perspective orbit, section clip, priority picking |
-| Explore | First-person walk (WASD) from toolbar — Buildora-style walkthrough |
+| 3D view | Extruded geometry, ortho/perspective orbit, WASD move, section clip, priority picking |
+| Navigation | WASD / arrows pan the 2D plan and slide the 3D camera |
 | History | **Ctrl+Z** / **Ctrl+Y** (Cmd+Z / Cmd+Shift+Z on Mac) |
 | I/O | Export/import JSON, export GLB |
 
@@ -41,7 +41,7 @@ src/
   store/       sceneStore + uiStore (Zustand)
   geometry/    wall segments, plan math
   export/      JSON + GLB
-  components/  toolbar, sidebars, 2D SVG, 3D R3F, explore controller
+  components/  toolbar, sidebars, 2D SVG, 3D R3F
 ```
 
 ## Scripts

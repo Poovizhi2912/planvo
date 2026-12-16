@@ -14,7 +14,8 @@ import { buildWallSegments, roomLoopCornerPad } from '../../geometry/walls'
 import type { Shape, Wall } from '../../model/types'
 import { assignPickMetadata, createSceneEventManager, setNonPickable } from './sceneEvents'
 import { useElementPicker } from './useElementPicker'
-import { FirstPersonExplorer } from './FirstPersonExplorer'
+import { getKeyboardNavSurface, setKeyboardNavSurface } from './keyboardNav'
+import { WasdCameraMove } from './WasdCameraMove'
 import { OpeningMeshes } from './OpeningMeshes'
 
 /** World origin — default orbit target and grid center. */
@@ -31,7 +32,6 @@ const DEFAULT_PERSPECTIVE_POSITION: [number, number, number] = [14, 11, 14]
 const DEFAULT_ORTHO_POSITION: [number, number, number] = [0, 36, 0]
 const DEFAULT_ORTHO_ROTATION: [number, number, number] = [-Math.PI / 2, 0, 0]
 const DEFAULT_ORTHO_ZOOM = 34
-const EXPLORE_SPAWN: [number, number, number] = [0, 1.65, 0]
 
 function ClipPlaneSync({ enabled }: { enabled: boolean }) {
   const { gl } = useThree()
@@ -201,7 +201,6 @@ function SceneContent() {
   const selection = useSceneStore((s) => s.selection)
   const clip = useUiStore((s) => s.clip)
   const projection = useUiStore((s) => s.projection)
-  const exploreMode = useUiStore((s) => s.exploreMode)
   const onPick = useElementPicker()
 
   const clipPlane = useMemo(() => {
@@ -219,15 +218,7 @@ function SceneContent() {
       <directionalLight position={[12, 18, 8]} intensity={1.1} castShadow />
       <NonInteractiveGrid />
 
-      {exploreMode ? (
-        <PerspectiveCamera
-          makeDefault
-          position={EXPLORE_SPAWN}
-          fov={70}
-          near={0.1}
-          far={500}
-        />
-      ) : projection === 'orthographic' ? (
+      {projection === 'orthographic' ? (
         <OrthographicCamera
           makeDefault
           position={DEFAULT_ORTHO_POSITION}
@@ -246,19 +237,16 @@ function SceneContent() {
         />
       )}
 
-      {exploreMode ? (
-        <FirstPersonExplorer active />
-      ) : (
-        <OrbitControls
-          makeDefault
-          target={ORBIT_TARGET}
-          maxPolarAngle={Math.PI / 2.05}
-          minDistance={MIN_ORBIT_DISTANCE}
-          maxDistance={MAX_ORBIT_DISTANCE}
-          minZoom={MIN_ORTHO_ZOOM}
-          maxZoom={MAX_ORTHO_ZOOM}
-        />
-      )}
+      <OrbitControls
+        makeDefault
+        target={ORBIT_TARGET}
+        maxPolarAngle={Math.PI / 2.05}
+        minDistance={MIN_ORBIT_DISTANCE}
+        maxDistance={MAX_ORBIT_DISTANCE}
+        minZoom={MIN_ORTHO_ZOOM}
+        maxZoom={MAX_ORTHO_ZOOM}
+      />
+      <WasdCameraMove />
 
       {visibleLevels.map((level) => {
         const walls = document.walls.filter((w) => w.levelId === level.id)
@@ -409,7 +397,13 @@ function SceneContent() {
 
 export function Scene3DView() {
   return (
-    <div className="view-panel view-panel-3d">
+    <div
+      className="view-panel view-panel-3d"
+      onPointerEnter={() => setKeyboardNavSurface('3d')}
+      onPointerLeave={() => {
+        if (getKeyboardNavSurface() === '3d') setKeyboardNavSurface(null)
+      }}
+    >
       <div className="view-canvas-host">
         <Canvas
           className="view-canvas"
@@ -418,13 +412,13 @@ export function Scene3DView() {
           resize={{ scroll: false, debounce: { scroll: 50, resize: 0 } }}
           events={createSceneEventManager}
           onPointerMissed={(e) => {
-            if (useUiStore.getState().exploreMode) return
             if (e.button === 0) useSceneStore.getState().clearSelection()
           }}
         >
           <SceneContent />
         </Canvas>
       </div>
+      <div className="plan-statusbar">WASD to move</div>
     </div>
   )
 }
