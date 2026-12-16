@@ -148,7 +148,6 @@ export function LeftSidebar() {
         </section>
 
         <details className="scene-display-details">
-          <summary>Plan display</summary>
           <div className="scene-display-toggles">
             <label className="atelier-toggle">
               <span>Snap grid</span>

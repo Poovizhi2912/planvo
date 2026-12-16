@@ -203,6 +203,36 @@ export function Inspector() {
                   />
                   <span className="unit-suffix">{unitLabel(units)}</span>
                 </Field>
+                {opening.kind === 'door' && (
+                  <>
+                    <Field label="Swing">
+                      <select
+                        value={opening.swing ?? 'inside'}
+                        onChange={(e) =>
+                          updateOpening(opening.id, {
+                            swing: e.target.value === 'outside' ? 'outside' : 'inside',
+                          })
+                        }
+                      >
+                        <option value="inside">Inside</option>
+                        <option value="outside">Outside</option>
+                      </select>
+                    </Field>
+                    <Field label="Rotation">
+                      <select
+                        value={String(opening.rotation ?? 0)}
+                        onChange={(e) =>
+                          updateOpening(opening.id, {
+                            rotation: Number(e.target.value) === 180 ? 180 : 0,
+                          })
+                        }
+                      >
+                        <option value="0">0°</option>
+                        <option value="180">180°</option>
+                      </select>
+                    </Field>
+                  </>
+                )}
                 <p className="inspector-meta">{opening.kind}</p>
               </div>
             )}

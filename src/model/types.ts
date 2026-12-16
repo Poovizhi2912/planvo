@@ -71,6 +71,12 @@ export interface StructuralMember {
 
 export type OpeningKind = 'door' | 'window' | 'opening'
 
+/** Plan swing: which side of the wall the door leaf opens toward. */
+export type DoorSwing = 'inside' | 'outside'
+
+/** Hinge jamb flip along the wall (0 = hinge at opening start, 180 = hinge at end). */
+export type DoorRotation = 0 | 180
+
 export interface Opening {
   id: string
   wallId: string
@@ -81,6 +87,10 @@ export interface Opening {
   width: number
   height: number
   sillHeight: number
+  /** Doors only — default inside when omitted (older scenes). */
+  swing?: DoorSwing
+  /** Doors only — hinge side along the wall. */
+  rotation?: DoorRotation
 }
 
 export interface Stair {

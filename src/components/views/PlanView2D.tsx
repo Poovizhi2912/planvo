@@ -837,6 +837,12 @@ export function PlanView2D() {
     }
 
     if (planTool === 'door' || planTool === 'window') {
+      if (
+        e.target instanceof Element &&
+        (e.target.classList.contains('plan-opening-hit') || e.target.closest('.plan-opening-hit'))
+      ) {
+        return
+      }
       e.stopPropagation()
       const wallsOnLevel = document.walls.filter((w) => w.levelId === activeLevelId)
       const hit = findWallForOpening(wallsOnLevel, world)
@@ -854,6 +860,8 @@ export function PlanView2D() {
         width,
         height: isWindow ? 1.2 : 2.1,
         sillHeight: isWindow ? 0.9 : 0,
+        swing: isWindow ? undefined : 'inside',
+        rotation: isWindow ? undefined : 0,
       })
       select([{ id: openingId, kind: 'opening' }], true)
       return
@@ -1357,9 +1365,11 @@ export function PlanView2D() {
               }),
             }
           })()
-          const pickOpening = (e: React.MouseEvent, id: string) => {
+          const pickOpening = (e: React.PointerEvent | React.MouseEvent, id: string) => {
             e.stopPropagation()
-            pick('opening', id, e.ctrlKey || e.metaKey)
+            const multi = e.ctrlKey || e.metaKey
+            if (multi) toggleSelect({ id, kind: 'opening' })
+            else select([{ id, kind: 'opening' }])
           }
           return wallOpenings.map((op) => {
             const opSel = isSelected(selection, op.id, 'opening')
@@ -1377,10 +1387,13 @@ export function PlanView2D() {
                 <g key={op.id}>
                   <polygon
                     points={hitS.map((p) => `${p.x},${p.y}`).join(' ')}
-                    fill="transparent"
+                    fill="rgba(139, 69, 19, 0.08)"
                     stroke="none"
                     className="plan-opening-hit"
-                    onClick={(e) => pickOpening(e, op.id)}
+                    onPointerDown={(e) => {
+                      if (e.button !== 0) return
+                      pickOpening(e, op.id)
+                    }}
                   />
                   <path
                     d={arcPath}
@@ -1424,7 +1437,10 @@ export function PlanView2D() {
                     stroke={stroke}
                     strokeWidth={1.5}
                     className="plan-opening-hit"
-                    onClick={(e) => pickOpening(e, op.id)}
+                    onPointerDown={(e) => {
+                      if (e.button !== 0) return
+                      pickOpening(e, op.id)
+                    }}
                   />
                   <line
                     x1={(a.x + c.x) / 2}

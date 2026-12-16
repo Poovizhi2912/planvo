@@ -47,18 +47,26 @@ export function buildDoorPlanSymbol(wall: Wall, opening: Opening): DoorPlanSymbo
   const along0 = opening.offset
   const along1 = opening.offset + opening.width
   const face = halfT
-  const hinge = pointAt(along0, face)
-  const jamb = pointAt(along1, face)
+  const swingSign = opening.swing === 'outside' ? -1 : 1
+  const flipHinge = opening.rotation === 180
+  const alongHinge = flipHinge ? along1 : along0
+  const alongJamb = flipHinge ? along0 : along1
+  const hinge = pointAt(alongHinge, face)
+  const jamb = pointAt(alongJamb, face)
   const leafEnd = {
-    x: hinge.x + nx * opening.width,
-    y: hinge.y + ny * opening.width,
+    x: hinge.x + nx * opening.width * swingSign,
+    y: hinge.y + ny * opening.width * swingSign,
   }
   const swingFace = [hinge, jamb]
+  const swingDepth = opening.width * swingSign
+  const swingTip = face + swingDepth
+  const perpMin = Math.min(-halfT, face, swingTip) - 0.08
+  const perpMax = Math.max(halfT, face, swingTip) + 0.08
   const hitArea = [
-    pointAt(along0, -halfT),
-    pointAt(along1, -halfT),
-    pointAt(along1, face + opening.width),
-    pointAt(along0, face + opening.width),
+    pointAt(along0, perpMin),
+    pointAt(along1, perpMin),
+    pointAt(along1, perpMax),
+    pointAt(along0, perpMax),
   ]
   return { hinge, jamb, leafEnd, swingFace, hitArea }
 }

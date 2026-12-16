@@ -810,7 +810,8 @@
   margin-top: 0.35rem;
 }
 
-.inspector-field input {
+.inspector-field input,
+.inspector-field select {
   font: inherit;
   font-family: var(--mono);
   font-size: 0.78rem;
@@ -899,7 +900,7 @@
 }
 
 .plan-opening-hit {
-  cursor: inherit;
+  cursor: pointer;
 }
 
 .edit-handle {

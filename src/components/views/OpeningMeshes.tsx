@@ -14,11 +14,15 @@ function DoorAssembly({
   selected,
   onPick,
   openingId,
+  swing = 'inside',
+  rotation = 0,
 }: {
   frame: NonNullable<ReturnType<typeof openingFrame3D>>
   selected: boolean
   onPick: ReturnType<typeof useElementPicker>
   openingId: string
+  swing?: 'inside' | 'outside'
+  rotation?: 0 | 180
 }) {
   const { width: w, height: h, depth } = frame
   const j = Math.min(JAMB, w * 0.12, h * 0.08)
@@ -27,6 +31,8 @@ function DoorAssembly({
   const frameColor = selected ? 0x3b82f6 : 0x5c4033
   const leafColor = selected ? 0x60a5fa : 0x8b6914
   const depthScaled = depth * FRAME_DEPTH_RATIO
+  const leafZ = (swing === 'outside' ? -1 : 1) * depthScaled * 0.22
+  const leafMirror = rotation === 180 ? -1 : 1
 
   const register = (mesh: THREE.Mesh | null) => {
     if (mesh) assignPickMetadata(mesh, 'opening', openingId)
@@ -72,21 +78,27 @@ function DoorAssembly({
         <boxGeometry args={[w, j * 0.45, depthScaled * 1.05]} />
         <meshStandardMaterial color={0x4a3728} roughness={0.85} />
       </mesh>
-      {/* Door leaf — closed, flush in the opening */}
-      <mesh
-        ref={register}
-        position={[0, -h / 2 + innerH / 2, 0]}
-        castShadow
-        receiveShadow
-        onClick={onPick}
-      >
-        <boxGeometry args={[innerW, innerH, 0.04]} />
-        <meshStandardMaterial color={leafColor} roughness={0.65} metalness={0.05} />
-      </mesh>
-      <mesh ref={register} position={[innerW * 0.38, -h / 2 + innerH * 0.48, 0.03]} onClick={onPick}>
-        <sphereGeometry args={[0.03, 12, 12]} />
-        <meshStandardMaterial color={0xc0a050} metalness={0.85} roughness={0.25} />
-      </mesh>
+      {/* Door leaf — closed; mirror X when hinge is on the opposite jamb */}
+      <group scale={[leafMirror, 1, 1]}>
+        <mesh
+          ref={register}
+          position={[0, -h / 2 + innerH / 2, leafZ]}
+          castShadow
+          receiveShadow
+          onClick={onPick}
+        >
+          <boxGeometry args={[innerW, innerH, 0.04]} />
+          <meshStandardMaterial color={leafColor} roughness={0.65} metalness={0.05} />
+        </mesh>
+        <mesh
+          ref={register}
+          position={[innerW * 0.38, -h / 2 + innerH * 0.48, 0.03]}
+          onClick={onPick}
+        >
+          <sphereGeometry args={[0.03, 12, 12]} />
+          <meshStandardMaterial color={0xc0a050} metalness={0.85} roughness={0.25} />
+        </mesh>
+      </group>
     </group>
   )
 }
@@ -210,6 +222,8 @@ export function OpeningMeshes({
                 selected={selected}
                 onPick={onPick}
                 openingId={opening.id}
+                swing={opening.swing ?? 'inside'}
+                rotation={opening.rotation ?? 0}
               />
             )
           }

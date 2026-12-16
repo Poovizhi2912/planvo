@@ -6,8 +6,8 @@ import {
 import * as THREE from 'three'
 
 export const PICK_PRIORITY = {
+  opening: 110,
   wall: 100,
-  opening: 96,
   member: 90,
   asset: 85,
   stair: 80,
