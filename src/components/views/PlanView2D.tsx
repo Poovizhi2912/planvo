@@ -219,6 +219,7 @@ export function PlanView2D() {
   const finishRoomSignal = useUiStore((s) => s.finishRoomSignal)
   const cancelDrawSignal = useUiStore((s) => s.cancelDrawSignal)
   const roomShapePreset = useUiStore((s) => s.roomShapePreset)
+  const openRoomShapes = useUiStore((s) => s.openRoomShapes)
   const cursorWorld = useUiStore((s) => s.cursorWorld)
   const setRoomDraftCount = useUiStore((s) => s.setRoomDraftCount)
   const setCursorWorld = useUiStore((s) => s.setCursorWorld)
@@ -382,7 +383,8 @@ export function PlanView2D() {
       wallHeight: level.height,
     })
     setRoomPoints([])
-  }, [roomPoints, document.shapes, activeLevelId, level, addRoomLoop])
+    openRoomShapes()
+  }, [roomPoints, document.shapes, activeLevelId, level, addRoomLoop, openRoomShapes])
 
   const previewDraftEnd = useCallback(
     (end: Vec2) => {
@@ -745,6 +747,7 @@ export function PlanView2D() {
           wallHeight: level.height,
         })
         setRoomPoints([])
+        openRoomShapes()
         return
       }
       if (roomPoints.length >= 3 && nearPoint(world, roomPoints[0], CLOSE_ROOM_TOL)) {

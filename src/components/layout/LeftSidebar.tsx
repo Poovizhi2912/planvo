@@ -81,12 +81,12 @@ export function LeftSidebar() {
   return (
     <div className="atelier-left-cluster" aria-label="Scene and tools">
       <aside className="scene-panel">
-        <header className="scene-panel-header">
+        {/* <header className="scene-panel-header">
           <div className="scene-tab active">
             <SceneLayersIcon />
             <span>Scene</span>
           </div>
-        </header>
+        </header> */}
 
         <section className="scene-section">
           <div className="section-head">

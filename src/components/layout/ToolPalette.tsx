@@ -133,6 +133,7 @@ const TOOLS: { id: PlanTool; label: string; icon: ReactNode }[] = [
 export function ToolPalette() {
   const planTool = useUiStore((s) => s.planTool)
   const setPlanTool = useUiStore((s) => s.setPlanTool)
+  const openRoomShapes = useUiStore((s) => s.openRoomShapes)
   const roomDraftCount = useUiStore((s) => s.roomDraftCount)
   const signalFinishRoom = useUiStore((s) => s.signalFinishRoom)
   const signalCancelDraw = useUiStore((s) => s.signalCancelDraw)
@@ -145,7 +146,13 @@ export function ToolPalette() {
             key={t.id}
             type="button"
             className={`tool-palette-btn ${planTool === t.id ? 'active' : ''}`}
-            onClick={() => setPlanTool(t.id)}
+            onClick={() => {
+              if (t.id === 'room' && planTool === 'room') {
+                openRoomShapes()
+                return
+              }
+              setPlanTool(t.id)
+            }}
             title={t.label}
             aria-label={t.label}
             aria-pressed={planTool === t.id}

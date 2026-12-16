@@ -50,6 +50,7 @@ export interface UiStore {
   signalFinishRoom: () => void
   signalCancelDraw: () => void
   setRoomShapePreset: (id: RoomShapeId) => void
+  openRoomShapes: () => void
   closeRoomShapes: () => void
 }
 
@@ -83,7 +84,7 @@ export const useUiStore = create<UiStore>((set) => ({
   setPlanTool: (tool) =>
     set((s) => ({
       planTool: tool,
-      roomShapesOpen: tool === 'room' && s.roomShapePreset == null,
+      roomShapesOpen: tool === 'room',
       roomShapePreset: s.roomShapePreset,
     })),
   setCursorWorld: (p) => set({ cursorWorld: p }),
@@ -92,5 +93,6 @@ export const useUiStore = create<UiStore>((set) => ({
   signalFinishRoom: () => set((s) => ({ finishRoomSignal: s.finishRoomSignal + 1 })),
   signalCancelDraw: () => set((s) => ({ cancelDrawSignal: s.cancelDrawSignal + 1 })),
   setRoomShapePreset: (id) => set({ roomShapePreset: id, roomShapesOpen: false }),
+  openRoomShapes: () => set({ roomShapesOpen: true }),
   closeRoomShapes: () => set({ roomShapesOpen: false, roomShapePreset: null }),
 }))

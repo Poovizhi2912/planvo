@@ -38,6 +38,16 @@ export function wallAngle(start: Vec2, end: Vec2): number {
   return Math.atan2(end.y - start.y, end.x - start.x)
 }
 
+/** Keep `start` and direction from `start`→`end`; set segment length in meters. */
+export function segmentEndAtLength(start: Vec2, end: Vec2, lengthM: number): Vec2 {
+  const span = distance(start, end)
+  const angle = span < 1e-9 ? 0 : wallAngle(start, end)
+  return {
+    x: start.x + lengthM * Math.cos(angle),
+    y: start.y + lengthM * Math.sin(angle),
+  }
+}
+
 export function perpendicularOffset(start: Vec2, end: Vec2, dist: number): Vec2 {
   const angle = wallAngle(start, end)
   const nx = -Math.sin(angle)

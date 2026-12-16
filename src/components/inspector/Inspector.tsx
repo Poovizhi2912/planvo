@@ -1,6 +1,7 @@
 import { useMemo } from 'react'
 import { computeSceneSummary } from '../../model/summaries'
-import { formatArea, formatLength, unitLabel } from '../../model/units'
+import { distance, segmentEndAtLength } from '../../geometry/math'
+import { formatArea, formatLength, displayToMeters, metersToDisplay, unitLabel } from '../../model/units'
 import type { ElementKind } from '../../model/types'
 import { useSceneStore } from '../../store/sceneStore'
 
@@ -30,6 +31,7 @@ export function Inspector() {
   const updateWall = useSceneStore((s) => s.updateWall)
   const updateShape = useSceneStore((s) => s.updateShape)
   const updateStructuralMember = useSceneStore((s) => s.updateStructuralMember)
+  const updateOpening = useSceneStore((s) => s.updateOpening)
 
   const summary = useMemo(() => computeSceneSummary(document), [document])
   const selected = selection[0]
@@ -81,6 +83,24 @@ export function Inspector() {
 
             {member && (
               <div className="field-grid">
+                {member.kind !== 'column' && distance(member.start, member.end) > 1e-6 && (
+                  <Field label="Length">
+                    <input
+                      type="number"
+                      step={0.01}
+                      min={0.05}
+                      value={metersToDisplay(distance(member.start, member.end), units).toFixed(2)}
+                      onChange={(e) => {
+                        const lenM = displayToMeters(Number(e.target.value), units)
+                        if (!Number.isFinite(lenM) || lenM < 0.05) return
+                        updateStructuralMember(member.id, {
+                          end: segmentEndAtLength(member.start, member.end, lenM),
+                        })
+                      }}
+                    />
+                    <span className="unit-suffix">{unitLabel(units)}</span>
+                  </Field>
+                )}
                 <Field label="Width">
                   <input
                     type="number"
@@ -116,6 +136,22 @@ export function Inspector() {
 
             {wall && (
               <div className="field-grid">
+                <Field label="Length">
+                  <input
+                    type="number"
+                    step={0.01}
+                    min={0.05}
+                    value={metersToDisplay(distance(wall.start, wall.end), units).toFixed(2)}
+                    onChange={(e) => {
+                      const lenM = displayToMeters(Number(e.target.value), units)
+                      if (!Number.isFinite(lenM) || lenM < 0.05) return
+                      updateWall(wall.id, {
+                        end: segmentEndAtLength(wall.start, wall.end, lenM),
+                      })
+                    }}
+                  />
+                  <span className="unit-suffix">{unitLabel(units)}</span>
+                </Field>
                 <Field label="Thickness">
                   <input
                     type="number"
@@ -125,6 +161,7 @@ export function Inspector() {
                       updateWall(wall.id, { thickness: Number(e.target.value) })
                     }
                   />
+                  <span className="unit-suffix">{unitLabel(units)}</span>
                 </Field>
                 <Field label="Height">
                   <input
@@ -133,6 +170,7 @@ export function Inspector() {
                     value={wall.height}
                     onChange={(e) => updateWall(wall.id, { height: Number(e.target.value) })}
                   />
+                  <span className="unit-suffix">{unitLabel(units)}</span>
                 </Field>
               </div>
             )}
@@ -150,9 +188,23 @@ export function Inspector() {
               </div>
             )}
             {opening && (
-              <p className="inspector-meta">
-                {opening.kind} · {formatLength(opening.width, units)}
-              </p>
+              <div className="field-grid">
+                <Field label="Width">
+                  <input
+                    type="number"
+                    step={0.01}
+                    min={0.05}
+                    value={metersToDisplay(opening.width, units).toFixed(2)}
+                    onChange={(e) => {
+                      const w = displayToMeters(Number(e.target.value), units)
+                      if (!Number.isFinite(w) || w < 0.05) return
+                      updateOpening(opening.id, { width: w })
+                    }}
+                  />
+                  <span className="unit-suffix">{unitLabel(units)}</span>
+                </Field>
+                <p className="inspector-meta">{opening.kind}</p>
+              </div>
             )}
             {stair && (
               <p className="inspector-meta">
