@@ -608,10 +608,6 @@
   cursor: inherit;
 }
 
-.plan-cursor-eraser {
-  cursor: not-allowed;
-}
-
 .edit-handle {
   fill: #fff;
   stroke: var(--rust);

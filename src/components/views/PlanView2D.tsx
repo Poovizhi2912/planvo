@@ -149,7 +149,6 @@ export function PlanView2D() {
   const updateStructuralMember = useSceneStore((s) => s.updateStructuralMember)
   const updateAsset = useSceneStore((s) => s.updateAsset)
   const updateStair = useSceneStore((s) => s.updateStair)
-  const removeElement = useSceneStore((s) => s.removeElement)
   const removeSelected = useSceneStore((s) => s.removeSelected)
 
   const planTool = useUiStore((s) => s.planTool)
@@ -638,10 +637,6 @@ export function PlanView2D() {
   }, [])
 
   const pick = (kind: ElementKind, id: string, multi: boolean) => {
-    if (planTool === 'eraser') {
-      removeElement({ id, kind })
-      return
-    }
     if (planTool !== 'select') return
     if (multi) toggleSelect({ id, kind })
     else select([{ id, kind }])
@@ -734,11 +729,7 @@ export function PlanView2D() {
     : []
 
   const cursorClass =
-    planTool === 'eraser'
-      ? 'plan-cursor-eraser'
-      : planTool === 'select'
-        ? 'plan-cursor-select'
-        : 'plan-cursor-draw'
+    planTool === 'select' ? 'plan-cursor-select' : 'plan-cursor-draw'
 
   return (
     <div className="view-panel">

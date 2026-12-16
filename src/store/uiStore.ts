@@ -13,7 +13,6 @@ export type PlanTool =
   | 'asset'
   | 'measure'
   | 'room'
-  | 'eraser'
 
 export interface UiStore {
   viewMode: ViewMode

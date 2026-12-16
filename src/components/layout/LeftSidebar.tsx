@@ -21,7 +21,6 @@ const DRAFT_TOOLS: { id: PlanTool; label: string; glyph: string }[] = [
   { id: 'stair', label: 'Stair', glyph: '⌐' },
   { id: 'asset', label: 'Asset', glyph: '⬚' },
   { id: 'measure', label: 'Measure', glyph: '↔' },
-  { id: 'eraser', label: 'Eraser', glyph: '✕' },
 ]
 
 function LevelVisibilityIcon({ visible }: { visible: boolean }) {

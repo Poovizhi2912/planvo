@@ -18,7 +18,7 @@ Open the URL Vite prints (default port 5173).
 | Area | Included |
 |------|----------|
 | Scene model | Versioned `SceneDocument` (levels, walls, rooms, structure, openings, stairs, roofs, assets) |
-| 2D plan | Draw/edit walls, rooms, columns, beams, stairs, assets; measure; eraser; door/window on walls |
+| 2D plan | Draw/edit walls, rooms, columns, beams, stairs, assets; measure; select + Delete; door/window on walls |
 | 3D view | Extruded geometry, ortho/perspective orbit, section clip, priority picking |
 | Explore | First-person walk (WASD) from toolbar — Buildora-style walkthrough |
 | History | Undo/redo |
