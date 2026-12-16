@@ -1,8 +1,6 @@
-# Atelier Plan 3D (buildApp)
+# Planvo
 
 Single-page architectural layout editor: shared **2D plan** and **3D model**, inspector, and JSON/GLB export.
-
-This repo implements the **editor slice** of the broader [Buildora](https://github.com) product (auth, projects API, collaboration, AI blueprint, DXF, and room planner live in the full stack elsewhere).
 
 ## Quick start
 
