@@ -2,130 +2,135 @@ import type { ReactNode } from 'react'
 import { useUiStore } from '../../store/uiStore'
 import type { PlanTool } from '../../store/uiStore'
 
+function ToolGlyph({ children }: { children: ReactNode }) {
+  return (
+    <svg width="22" height="22" viewBox="0 0 24 24" fill="none" aria-hidden>
+      {children}
+    </svg>
+  )
+}
+
+const line = {
+  stroke: 'currentColor',
+  strokeLinecap: 'round' as const,
+  strokeLinejoin: 'round' as const,
+}
+
 const TOOLS: { id: PlanTool; label: string; icon: ReactNode }[] = [
   {
     id: 'select',
     label: 'Select',
     icon: (
-      <svg width="18" height="18" viewBox="0 0 24 24" fill="none" aria-hidden>
+      <ToolGlyph>
         <path
-          d="m4 4 8 2 2 8 2-5 5-2L4 4Z"
-          stroke="currentColor"
-          strokeWidth="2"
-          strokeLinejoin="round"
+          fill="currentColor"
+          d="M4.04 4.69a.5.5 0 0 1 .65-.65l16 6.5a.5.5 0 0 1-.06.95l-6.13 1.58a2 2 0 0 0-1.43 1.43l-1.58 6.13a.5.5 0 0 1-.95.06L4.04 4.69Z"
         />
-      </svg>
+      </ToolGlyph>
     ),
   },
   {
     id: 'wall',
     label: 'Wall',
     icon: (
-      <svg width="18" height="18" viewBox="0 0 24 24" fill="none" aria-hidden>
-        <rect x="5" y="7" width="14" height="10" rx="2" stroke="currentColor" strokeWidth="2" />
-        <path d="M8 12h8" stroke="currentColor" strokeWidth="2" strokeLinecap="round" />
-      </svg>
+      <ToolGlyph>
+        <rect x="3.25" y="4.25" width="17.5" height="15.5" rx="1.5" {...line} strokeWidth="1.7" />
+        <path d="M3.25 9.4h17.5M3.25 14.6h17.5" stroke="currentColor" strokeWidth="1.45" />
+        <path d="M8.6 4.25v5.15M15.4 9.4v5.2M8.6 14.6v5.15" stroke="currentColor" strokeWidth="1.45" />
+      </ToolGlyph>
     ),
   },
   {
     id: 'room',
     label: 'Room',
     icon: (
-      <svg width="18" height="18" viewBox="0 0 24 24" fill="none" aria-hidden>
-        <path
-          d="M6 8.5V18h12V8.5L12 5 6 8.5Z"
-          stroke="currentColor"
-          strokeWidth="2"
-          strokeLinejoin="round"
-        />
-      </svg>
+      <ToolGlyph>
+        <path d="M5.25 5.25h13.5v13.5h-13.5V14.25" {...line} strokeWidth="1.75" />
+        <path d="M5.25 5.25V9.5" {...line} strokeWidth="1.75" />
+        <path d="M5.25 9.5H10" {...line} strokeWidth="1.75" />
+        <path d="M10 9.5a4.75 4.75 0 0 1-4.75 4.75" {...line} strokeWidth="1.35" />
+      </ToolGlyph>
     ),
   },
   {
     id: 'column',
     label: 'Column',
     icon: (
-      <svg width="18" height="18" viewBox="0 0 24 24" fill="none" aria-hidden>
-        <path d="M12 4v16" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round" />
-      </svg>
+      <ToolGlyph>
+        <path d="M7.25 4.35h9.5" {...line} strokeWidth="1.85" />
+        <path d="M8.35 6.2h7.3" {...line} strokeWidth="1.7" />
+        <path d="M9.45 6.2v11.6M14.55 6.2v11.6" {...line} strokeWidth="1.7" />
+        <path d="M8.35 17.8h7.3" {...line} strokeWidth="1.7" />
+        <path d="M7.25 19.65h9.5" {...line} strokeWidth="1.85" />
+      </ToolGlyph>
     ),
   },
   {
     id: 'beam',
     label: 'Beam',
     icon: (
-      <svg width="18" height="18" viewBox="0 0 24 24" fill="none" aria-hidden>
-        <path d="M5 12h14" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round" />
-      </svg>
+      <ToolGlyph>
+        <path d="M3.75 8.15h16.5M3.75 15.85h16.5" {...line} strokeWidth="1.85" />
+        <path d="M3.75 8.15v7.7M20.25 8.15v7.7" {...line} strokeWidth="1.85" />
+        <path d="M3.75 12h16.5" {...line} strokeWidth="1.35" />
+      </ToolGlyph>
     ),
   },
   {
     id: 'door',
     label: 'Door',
     icon: (
-      <svg width="18" height="18" viewBox="0 0 24 24" fill="none" aria-hidden>
-        <path
-          d="M8 5v14h10V9.5a2 2 0 0 0-1.2-1.84L12 5H8Z"
-          stroke="currentColor"
-          strokeWidth="2"
-          strokeLinejoin="round"
-        />
-        <circle cx="15" cy="12" r="0.75" fill="currentColor" />
-      </svg>
+      <ToolGlyph>
+        <path d="M7 19.25V6.25" {...line} strokeWidth="1.85" />
+        <path d="M7 6.25h11.25" {...line} strokeWidth="1.85" />
+        <path d="M18.25 6.25A11.25 11.25 0 0 1 7 17.5" {...line} strokeWidth="1.4" />
+      </ToolGlyph>
     ),
   },
   {
     id: 'window',
     label: 'Window',
     icon: (
-      <svg width="18" height="18" viewBox="0 0 24 24" fill="none" aria-hidden>
-        <rect x="5" y="7" width="14" height="10" rx="1.5" stroke="currentColor" strokeWidth="2" />
-        <path d="M12 7v10M5 12h14" stroke="currentColor" strokeWidth="2" />
-      </svg>
+      <ToolGlyph>
+        <rect x="4.25" y="4.25" width="15.5" height="12.75" rx="1.15" {...line} strokeWidth="1.75" />
+        <path d="M12 4.25v12.75M4.25 10.6h15.5" {...line} strokeWidth="1.45" />
+        <path d="M3.4 19.35h17.2" {...line} strokeWidth="1.85" />
+      </ToolGlyph>
     ),
   },
   {
     id: 'stair',
     label: 'Stair',
     icon: (
-      <svg width="18" height="18" viewBox="0 0 24 24" fill="none" aria-hidden>
+      <ToolGlyph>
         <path
-          d="M5 17h4v-4h4V9h6"
-          stroke="currentColor"
-          strokeWidth="2"
-          strokeLinecap="round"
-          strokeLinejoin="round"
+          d="M3.6 20V16.05h4.2V12.1h4.2V8.15h4.2V4.2H20.4"
+          {...line}
+          strokeWidth="1.8"
         />
-      </svg>
+      </ToolGlyph>
     ),
   },
   {
     id: 'asset',
     label: 'Asset',
     icon: (
-      <svg width="18" height="18" viewBox="0 0 24 24" fill="none" aria-hidden>
-        <path
-          d="M6 14h5v4H6v-4Zm7-6h5v10h-5V8Z"
-          stroke="currentColor"
-          strokeWidth="2"
-          strokeLinejoin="round"
-        />
-      </svg>
+      <ToolGlyph>
+        <path d="M12 3.4 20.1 8.1 12 12.8 3.9 8.1 12 3.4Z" {...line} strokeWidth="1.65" />
+        <path d="M3.9 8.1v7.7L12 20.6l8.1-4.8V8.1" {...line} strokeWidth="1.65" />
+        <path d="M12 12.8v7.8" {...line} strokeWidth="1.4" />
+      </ToolGlyph>
     ),
   },
   {
     id: 'measure',
     label: 'Measure',
     icon: (
-      <svg width="18" height="18" viewBox="0 0 24 24" fill="none" aria-hidden>
-        <path d="M4 16 16 4" stroke="currentColor" strokeWidth="2" strokeLinecap="round" />
-        <path
-          d="M5.5 14.5v2h2M14.5 5.5h2v2"
-          stroke="currentColor"
-          strokeWidth="2"
-          strokeLinecap="round"
-        />
-      </svg>
+      <ToolGlyph>
+        <path d="M4.75 7v10.5M19.25 7v10.5" {...line} strokeWidth="1.7" />
+        <path d="M4.75 12.25h14.5" {...line} strokeWidth="1.7" />
+        <path d="m7.15 10.15-2.4 2.1 2.4 2.1M16.85 10.15l2.4 2.1-2.4 2.1" {...line} strokeWidth="1.55" />
+      </ToolGlyph>
     ),
   },
 ]

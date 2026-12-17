@@ -518,6 +518,10 @@
     box-shadow 0.12s ease;
 }
 
+.tool-palette-btn svg {
+  display: block;
+}
+
 .tool-palette-btn:hover {
   background: #efe6dc;
 }
