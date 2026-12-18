@@ -32,6 +32,14 @@ export interface Level {
   visible: boolean
 }
 
+/** One painted side of a wall. Omitted means the default plaster color. */
+export interface WallFinish {
+  /** CSS hex color. */
+  color: string
+}
+
+export type WallFace = 'interior' | 'exterior'
+
 export interface Wall {
   id: string
   levelId: string
@@ -42,6 +50,10 @@ export interface Wall {
   name?: string
   /** Room shape this wall was generated with, so the loop stays one room. */
   roomId?: string
+  /** Face toward the room, or the left of start→end when the wall is free. */
+  interior?: WallFinish
+  /** Opposite face. For a room wall this is the side away from that room. */
+  exterior?: WallFinish
 }
 
 export interface Shape {

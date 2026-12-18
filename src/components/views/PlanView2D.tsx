@@ -24,6 +24,14 @@ import {
   roomLoopHasOpenings,
   roomWallBandPath,
 } from '../../geometry/wallOutline'
+import {
+  classifyFace,
+  interiorNormal,
+  resolveFaceColor,
+  splitWallStrip,
+} from '../../geometry/wallPaint'
+import type { WallFace } from '../../model/types'
+import { applyPaintHit, previewPaintHit } from './paintTool'
 import { applySnap, nearPoint, pointerToWorld } from './planCoords'
 import {
   PlanDraftDimensionBar,
@@ -316,6 +324,9 @@ export function PlanView2D() {
   const setCursorWorld = useUiStore((s) => s.setCursorWorld)
   const setZoomPercent = useUiStore((s) => s.setZoomPercent)
   const zoomPercent = useUiStore((s) => s.zoomPercent)
+  const paintHover = useUiStore((s) => s.paintHover)
+  const paintColor = useUiStore((s) => s.paintColor)
+  const setPaintHover = useUiStore((s) => s.setPaintHover)
 
   const level = getLevel(document, activeLevelId)
   const units = document.units
@@ -421,13 +432,42 @@ export function PlanView2D() {
     return decor
   }, [visibleShapes, visibleWalls, document.openings])
 
+  const hoveredWallIds = useMemo(
+    () => new Set(paintHover.map((target) => target.wallId)),
+    [paintHover],
+  )
+
   const wallUsesRoomBand = useCallback(
     (wall: Wall) => {
       if (!wall.roomId) return false
       const entry = roomPlanDecor.get(wall.roomId)
-      return entry?.loop.some((w) => w.id === wall.id) ?? false
+      if (!entry?.loop.some((item) => item.id === wall.id)) return false
+      return !entry.loop.some(
+        (item) => item.interior || item.exterior || hoveredWallIds.has(item.id),
+      )
     },
-    [roomPlanDecor],
+    [roomPlanDecor, hoveredWallIds],
+  )
+
+  const rawWorldFromEvent = useCallback(
+    (clientX: number, clientY: number): Vec2 | null => {
+      const svg = svgRef.current
+      if (!svg) return null
+      return pointerToWorld(clientX, clientY, svg, viewW, viewH, pan, scale)
+    },
+    [viewW, viewH, pan, scale],
+  )
+
+  const faceAtPointer = useCallback(
+    (wall: Wall, clientX: number, clientY: number): WallFace | null => {
+      const raw = rawWorldFromEvent(clientX, clientY)
+      if (!raw) return null
+      const room = wall.roomId
+        ? (document.shapes.find((shape) => shape.id === wall.roomId) ?? null)
+        : null
+      return classifyFace(wall, raw, room)
+    },
+    [rawWorldFromEvent, document.shapes],
   )
 
   const worldFromEvent = useCallback(
@@ -1055,6 +1095,13 @@ export function PlanView2D() {
     const worldHover = worldFromEvent(e.clientX, e.clientY)
     setCursorWorld(worldHover)
 
+    if (planTool === 'paint') {
+      const target = e.target
+      if (!(target instanceof Element) || !target.closest('[data-paint-hit]')) {
+        setPaintHover([])
+      }
+    }
+
     const drafting =
       !d &&
       ((planTool === 'wall' && wallDraftStart) ||
@@ -1314,6 +1361,7 @@ export function PlanView2D() {
       onPointerEnter={() => setKeyboardNavSurface('2d')}
       onPointerLeave={() => {
         if (getKeyboardNavSurface() === '2d') setKeyboardNavSurface(null)
+        setPaintHover([])
       }}
     >
       <div ref={hostRef} className="plan-view-host">
@@ -1411,12 +1459,24 @@ export function PlanView2D() {
             <g key={shape.id}>
               <polygon
                 points={pts}
+                data-paint-hit=""
                 fill={sel ? 'var(--sel-fill)' : 'var(--room-fill)'}
                 stroke={roomDecor ? 'none' : sel ? 'var(--sel-stroke)' : 'var(--room-stroke)'}
                 strokeWidth={roomDecor ? 0 : sel ? 2 : 1}
-                onPointerDown={(e) => startMoveShape(e, shape.id, shape.points)}
+                onPointerDown={(e) => {
+                  if (planTool === 'paint') return
+                  startMoveShape(e, shape.id, shape.points)
+                }}
+                onPointerMove={() => {
+                  if (planTool !== 'paint') return
+                  previewPaintHit({ shapeId: shape.id, levelId: shape.levelId })
+                }}
                 onClick={(e) => {
                   e.stopPropagation()
+                  if (planTool === 'paint') {
+                    applyPaintHit({ shapeId: shape.id, levelId: shape.levelId })
+                    return
+                  }
                   pick('shape', shape.id, e.ctrlKey || e.metaKey)
                 }}
               />
@@ -1486,23 +1546,93 @@ export function PlanView2D() {
           const midS = toScreen(mid)
           const startS = toScreen(wall.start)
           const endS = toScreen(wall.end)
+          const inward = interiorNormal(wall, roomShape ?? null)
+          const paintWallEvent = (e: React.MouseEvent) => {
+            const face = faceAtPointer(wall, e.clientX, e.clientY)
+            if (!face) return
+            applyPaintHit({ wallId: wall.id, face, levelId: wall.levelId })
+          }
+          const hoverWallEvent = (e: React.PointerEvent) => {
+            if (planTool !== 'paint') return
+            const face = faceAtPointer(wall, e.clientX, e.clientY)
+            if (!face) return
+            previewPaintHit({ wallId: wall.id, face, levelId: wall.levelId })
+          }
+          const faceFill = (face: WallFace) =>
+            resolveFaceColor(wall, face, paintHover, paintColor, planTool === 'paint', 'var(--wall-fill)')
           return (
             <g key={wall.id}>
               {polys.map((poly, pi) => {
-                const pts = poly.map((p) => toScreen(p))
+                const screenPts = (points: Vec2[]) =>
+                  points
+                    .map((p) => toScreen(p))
+                    .map((p) => `${p.x},${p.y}`)
+                    .join(' ')
+                const interiorFill = faceFill('interior')
+                const exteriorFill = faceFill('exterior')
+                const halves =
+                  !banded && interiorFill !== exteriorFill ? splitWallStrip(poly, inward) : null
+                const plain =
+                  interiorFill === 'var(--wall-fill)' && exteriorFill === 'var(--wall-fill)'
+                if (!halves) {
+                  return (
+                    <polygon
+                      key={pi}
+                      data-paint-hit=""
+                      points={screenPts(poly)}
+                      fill={
+                        banded ? 'transparent' : sel && plain ? 'var(--sel-wall)' : interiorFill
+                      }
+                      stroke={banded ? 'none' : sel ? 'var(--sel-stroke)' : 'var(--wall-stroke)'}
+                      strokeWidth={banded ? 0 : sel ? 2 : 1}
+                      onPointerDown={(e) => {
+                        if (planTool === 'paint') return
+                        startMoveWall(e, wall)
+                      }}
+                      onPointerMove={hoverWallEvent}
+                      onClick={(e) => {
+                        e.stopPropagation()
+                        if (planTool === 'paint') {
+                          paintWallEvent(e)
+                          return
+                        }
+                        pick('wall', wall.id, e.ctrlKey || e.metaKey)
+                      }}
+                    />
+                  )
+                }
                 return (
-                  <polygon
-                    key={pi}
-                    points={pts.map((p) => `${p.x},${p.y}`).join(' ')}
-                    fill={banded ? 'transparent' : sel ? 'var(--sel-wall)' : 'var(--wall-fill)'}
-                    stroke={banded ? 'none' : sel ? 'var(--sel-stroke)' : 'var(--wall-stroke)'}
-                    strokeWidth={banded ? 0 : sel ? 2 : 1}
-                    onPointerDown={(e) => startMoveWall(e, wall)}
-                    onClick={(e) => {
-                      e.stopPropagation()
-                      pick('wall', wall.id, e.ctrlKey || e.metaKey)
-                    }}
-                  />
+                  <g key={pi}>
+                    {(['interior', 'exterior'] as const).map((face) => (
+                      <polygon
+                        key={face}
+                        data-paint-hit=""
+                        points={screenPts(halves[face])}
+                        fill={faceFill(face)}
+                        stroke="none"
+                        onPointerDown={(e) => {
+                          if (planTool === 'paint') return
+                          startMoveWall(e, wall)
+                        }}
+                        onPointerMove={hoverWallEvent}
+                        onClick={(e) => {
+                          e.stopPropagation()
+                          if (planTool === 'paint') {
+                            paintWallEvent(e)
+                            return
+                          }
+                          pick('wall', wall.id, e.ctrlKey || e.metaKey)
+                        }}
+                      />
+                    ))}
+                    <polygon
+                      points={screenPts(poly)}
+                      fill="none"
+                      stroke={sel ? 'var(--sel-stroke)' : 'var(--wall-stroke)'}
+                      strokeWidth={sel ? 2 : 1.5}
+                      pointerEvents="none"
+                    />
+                  </g>
                 )
               })}
               {showDimensions && !(wall.roomId && len < 0.85) && (
@@ -1564,6 +1694,17 @@ export function PlanView2D() {
             if (multi) toggleSelect({ id, kind: 'opening' })
             else select([{ id, kind: 'opening' }])
           }
+          const paintOpening = (e: React.MouseEvent) => {
+            const face = faceAtPointer(wall, e.clientX, e.clientY)
+            if (!face) return
+            applyPaintHit({ wallId: wall.id, face, levelId: wall.levelId })
+          }
+          const hoverOpening = (e: React.PointerEvent) => {
+            if (planTool !== 'paint') return
+            const face = faceAtPointer(wall, e.clientX, e.clientY)
+            if (!face) return
+            previewPaintHit({ wallId: wall.id, face, levelId: wall.levelId })
+          }
           return wallOpenings.map((op) => {
             const opSel = isSelected(selection, op.id, 'opening')
             if (op.kind === 'door') {
@@ -1583,9 +1724,16 @@ export function PlanView2D() {
                     fill="var(--sel-fill)"
                     stroke="none"
                     className="plan-opening-hit"
+                    data-paint-hit=""
                     onPointerDown={(e) => {
-                      if (e.button !== 0) return
+                      if (planTool === 'paint' || e.button !== 0) return
                       pickOpening(e, op.id)
+                    }}
+                    onPointerMove={hoverOpening}
+                    onClick={(e) => {
+                      if (planTool !== 'paint') return
+                      e.stopPropagation()
+                      paintOpening(e)
                     }}
                   />
                   <path
@@ -1630,9 +1778,16 @@ export function PlanView2D() {
                     stroke={stroke}
                     strokeWidth={1.5}
                     className="plan-opening-hit"
+                    data-paint-hit=""
                     onPointerDown={(e) => {
-                      if (e.button !== 0) return
+                      if (planTool === 'paint' || e.button !== 0) return
                       pickOpening(e, op.id)
+                    }}
+                    onPointerMove={hoverOpening}
+                    onClick={(e) => {
+                      if (planTool !== 'paint') return
+                      e.stopPropagation()
+                      paintOpening(e)
                     }}
                   />
                   <line

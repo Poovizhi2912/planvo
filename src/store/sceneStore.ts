@@ -61,6 +61,10 @@ export interface SceneStore {
   commit: (recipe: (doc: SceneDocument) => void) => void
 
   updateWall: (id: string, patch: Partial<Wall>) => void
+  /** Paint many faces in one undo step. Faces already using `color` are left alone. */
+  paintFaces: (targets: { wallId: string; face: 'interior' | 'exterior' }[], color: string) => void
+  clearFaces: (targets: { wallId: string; face: 'interior' | 'exterior' }[]) => void
+  swapWallFaces: (wallId: string) => void
   addWall: (wall: Omit<Wall, 'id'>) => string
   updateShape: (id: string, patch: Partial<Shape>) => void
   addShape: (shape: Omit<Shape, 'id'>) => string
@@ -229,6 +233,51 @@ export const useSceneStore = create<SceneStore>((set, get) => {
         const wall = doc.walls.find((w) => w.id === id)
         if (wall) Object.assign(wall, patch)
       }),
+
+    paintFaces: (targets, color) => {
+      const walls = get().document.walls
+      const pending = targets.filter((target) => {
+        const wall = walls.find((item) => item.id === target.wallId)
+        return wall != null && wall[target.face]?.color !== color
+      })
+      if (pending.length === 0) return
+      get().commit((doc) => {
+        for (const target of pending) {
+          const wall = doc.walls.find((item) => item.id === target.wallId)
+          if (wall) wall[target.face] = { color }
+        }
+      })
+    },
+
+    clearFaces: (targets) => {
+      const walls = get().document.walls
+      const pending = targets.filter((target) => {
+        const wall = walls.find((item) => item.id === target.wallId)
+        return wall?.[target.face] != null
+      })
+      if (pending.length === 0) return
+      get().commit((doc) => {
+        for (const target of pending) {
+          const wall = doc.walls.find((item) => item.id === target.wallId)
+          if (wall) delete wall[target.face]
+        }
+      })
+    },
+
+    swapWallFaces: (wallId) => {
+      const wall = get().document.walls.find((item) => item.id === wallId)
+      if (!wall || (!wall.interior && !wall.exterior)) return
+      get().commit((doc) => {
+        const next = doc.walls.find((item) => item.id === wallId)
+        if (!next) return
+        const interior = next.exterior
+        const exterior = next.interior
+        if (interior) next.interior = interior
+        else delete next.interior
+        if (exterior) next.exterior = exterior
+        else delete next.exterior
+      })
+    },
 
     addWall: (wall) => {
       const id = uuidv4()

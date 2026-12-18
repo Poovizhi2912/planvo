@@ -4,7 +4,7 @@ import { openingFrame3D } from '../../geometry/openings'
 import { isSelected } from '../../store/sceneStore'
 import { useSceneStore } from '../../store/sceneStore'
 import { assignPickMetadata } from './sceneEvents'
-import type { useElementPicker } from './useElementPicker'
+import { usePaintHover, type useElementPicker } from './useElementPicker'
 
 const JAMB = 0.055
 const FRAME_DEPTH_RATIO = 1.02
@@ -191,6 +191,7 @@ export function OpeningMeshes({
   onPick: ReturnType<typeof useElementPicker>
 }) {
   const selection = useSceneStore((s) => s.selection)
+  const paintHover = usePaintHover()
 
   return (
     <>
@@ -203,7 +204,7 @@ export function OpeningMeshes({
 
           if (opening.kind === 'window') {
             return (
-              <group key={opening.id}>
+              <group key={opening.id} {...paintHover}>
                 <WindowAssembly
                   frame={frame}
                   selected={selected}
@@ -216,8 +217,8 @@ export function OpeningMeshes({
 
           if (opening.kind === 'door') {
             return (
+              <group key={opening.id} {...paintHover}>
               <DoorAssembly
-                key={opening.id}
                 frame={frame}
                 selected={selected}
                 onPick={onPick}
@@ -225,6 +226,7 @@ export function OpeningMeshes({
                 swing={opening.swing ?? 'inside'}
                 rotation={opening.rotation ?? 0}
               />
+              </group>
             )
           }
 

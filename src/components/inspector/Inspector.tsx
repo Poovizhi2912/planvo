@@ -2,7 +2,8 @@ import { useMemo } from 'react'
 import { computeSceneSummary } from '../../model/summaries'
 import { distance, segmentEndAtLength } from '../../geometry/math'
 import { formatArea, formatLength, displayToMeters, metersToDisplay, unitLabel } from '../../model/units'
-import type { ElementKind } from '../../model/types'
+import { DEFAULT_WALL_COLOR } from '../../geometry/wallPaint'
+import type { ElementKind, Wall, WallFace } from '../../model/types'
 import { useSceneStore } from '../../store/sceneStore'
 
 const KIND_LABELS: Record<ElementKind, string> = {
@@ -13,6 +14,95 @@ const KIND_LABELS: Record<ElementKind, string> = {
   stair: 'Stair',
   roof: 'Roof',
   asset: 'Asset',
+}
+
+function FaceSwatch({
+  label,
+  color,
+  onChange,
+  onClear,
+}: {
+  label: string
+  color?: string
+  onChange: (color: string) => void
+  onClear: () => void
+}) {
+  return (
+    <label className="inspector-field face-color-field">
+      <span>{label}</span>
+      <span className="face-color-row">
+        <input
+          type="color"
+          aria-label={label}
+          value={color ?? DEFAULT_WALL_COLOR}
+          onChange={(e) => onChange(e.target.value)}
+        />
+        <button type="button" className="btn-ghost face-clear" onClick={onClear} disabled={!color}>
+          Default
+        </button>
+      </span>
+    </label>
+  )
+}
+
+function WallFaceFields({
+  wall,
+  onPaint,
+  onClear,
+  onSwap,
+}: {
+  wall: Wall
+  onPaint: (face: WallFace, color: string) => void
+  onClear: (face: WallFace) => void
+  onSwap: () => void
+}) {
+  return (
+    <>
+      <FaceSwatch
+        label="Interior"
+        color={wall.interior?.color}
+        onChange={(color) => onPaint('interior', color)}
+        onClear={() => onClear('interior')}
+      />
+      <FaceSwatch
+        label="Exterior"
+        color={wall.exterior?.color}
+        onChange={(color) => onPaint('exterior', color)}
+        onClear={() => onClear('exterior')}
+      />
+      <button type="button" className="btn-ghost face-swap" onClick={onSwap}>
+        Swap faces
+      </button>
+    </>
+  )
+}
+
+function RoomInteriorField({ roomId }: { roomId: string }) {
+  const walls = useSceneStore((s) => s.document.walls)
+  const paintFaces = useSceneStore((s) => s.paintFaces)
+  const clearFaces = useSceneStore((s) => s.clearFaces)
+  const roomWalls = walls.filter((wall) => wall.roomId === roomId)
+  if (roomWalls.length === 0) return null
+  const colors = new Set(roomWalls.map((wall) => wall.interior?.color ?? ''))
+  const mixed = colors.size > 1
+  const shared = colors.size === 1 ? [...colors][0] : ''
+  return (
+    <>
+      <FaceSwatch
+        label={mixed ? 'Interior walls (mixed)' : 'Interior walls'}
+        color={shared || undefined}
+        onChange={(color) =>
+          paintFaces(
+            roomWalls.map((wall) => ({ wallId: wall.id, face: 'interior' })),
+            color,
+          )
+        }
+        onClear={() =>
+          clearFaces(roomWalls.map((wall) => ({ wallId: wall.id, face: 'interior' })))
+        }
+      />
+    </>
+  )
 }
 
 function Field({ label, children }: { label: string; children: React.ReactNode }) {
@@ -32,6 +122,9 @@ export function Inspector() {
   const updateShape = useSceneStore((s) => s.updateShape)
   const updateStructuralMember = useSceneStore((s) => s.updateStructuralMember)
   const updateOpening = useSceneStore((s) => s.updateOpening)
+  const paintFaces = useSceneStore((s) => s.paintFaces)
+  const clearFaces = useSceneStore((s) => s.clearFaces)
+  const swapWallFaces = useSceneStore((s) => s.swapWallFaces)
 
   const summary = useMemo(() => computeSceneSummary(document), [document])
   const selected = selection[0]
@@ -172,6 +265,12 @@ export function Inspector() {
                   />
                   <span className="unit-suffix">{unitLabel(units)}</span>
                 </Field>
+                <WallFaceFields
+                  wall={wall}
+                  onPaint={(face, color) => paintFaces([{ wallId: wall.id, face }], color)}
+                  onClear={(face) => clearFaces([{ wallId: wall.id, face }])}
+                  onSwap={() => swapWallFaces(wall.id)}
+                />
               </div>
             )}
 
@@ -184,6 +283,7 @@ export function Inspector() {
                     onChange={(e) => updateShape(shape.id, { name: e.target.value })}
                   />
                 </Field>
+                {shape.kind === 'room' && <RoomInteriorField roomId={shape.id} />}
                 <p className="inspector-meta">{shape.kind} · {shape.points.length} vertices</p>
               </div>
             )}

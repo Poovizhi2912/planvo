@@ -5,6 +5,7 @@ import { useUiStore } from '../../store/uiStore'
 import { InlineEditableText } from '../ui/InlineEditableText'
 import { RoomShapesPanel } from './RoomShapesPanel'
 import { SceneElementsTree, useLevelElementCount } from './SceneElementsTree'
+import { PaintControls } from './PaintControls'
 import { ToolPalette } from './ToolPalette'
 
 function formatElevation(valueM: number, units: UnitSystem) {
@@ -164,8 +165,9 @@ export function LeftSidebar() {
         </details>
       </aside>
 
-      {showDraftingTools ? <ToolPalette /> : null}
+      <ToolPalette />
       {showDraftingTools ? <RoomShapesPanel /> : null}
+      <PaintControls />
     </div>
   )
 }

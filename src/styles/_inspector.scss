@@ -48,6 +48,34 @@
   color: var(--muted);
 }
 
+.face-color-field {
+  grid-column: 1 / -1;
+}
+
+.face-color-row {
+  display: flex;
+  align-items: center;
+  gap: 0.4rem;
+}
+
+.face-color-row input[type='color'] {
+  width: 2.2rem;
+  height: 1.7rem;
+  padding: 0.1rem;
+  font-family: inherit;
+}
+
+.face-clear,
+.face-swap {
+  font-size: 0.68rem;
+  padding: 0.28rem 0.45rem;
+}
+
+.face-swap {
+  grid-column: 1 / -1;
+  justify-self: start;
+}
+
 .summary-metrics {
   display: grid;
   grid-template-columns: 1fr 1fr;

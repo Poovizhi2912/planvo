@@ -123,6 +123,18 @@ const TOOLS: { id: PlanTool; label: string; icon: ReactNode }[] = [
     ),
   },
   {
+    id: 'paint',
+    label: 'Paint',
+    icon: (
+      <ToolGlyph>
+        <path d="M4.8 15.6h6.4a2 2 0 0 0 2-2V12" {...line} strokeWidth="1.7" />
+        <path d="M8 15.6v3.15" {...line} strokeWidth="1.7" />
+        <rect x="9.4" y="3.5" width="9.4" height="5.1" rx="1.15" {...line} strokeWidth="1.7" />
+        <path d="M14.1 8.6v1.5" {...line} strokeWidth="1.6" />
+      </ToolGlyph>
+    ),
+  },
+  {
     id: 'measure',
     label: 'Measure',
     icon: (

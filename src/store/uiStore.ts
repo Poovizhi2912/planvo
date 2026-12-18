@@ -1,5 +1,11 @@
 import { create } from 'zustand'
 import type { RoomShapeId } from '../geometry/roomShapes'
+import {
+  PAINT_PRESETS,
+  samePaintTargets,
+  type PaintScope,
+  type PaintTarget,
+} from '../geometry/wallPaint'
 import type { CameraProjection, ClipSettings, ViewMode } from '../model/types'
 import type { Vec2 } from '../model/types'
 import { applyTheme, readStoredTheme, storeTheme, type ColorTheme } from '../theme'
@@ -15,6 +21,7 @@ export type PlanTool =
   | 'asset'
   | 'measure'
   | 'room'
+  | 'paint'
 
 export interface UiStore {
   theme: ColorTheme
@@ -36,6 +43,10 @@ export interface UiStore {
   /** Preset used while the Room tool places a closed wall loop. */
   roomShapePreset: RoomShapeId | null
   roomShapesOpen: boolean
+  paintScope: PaintScope
+  paintColor: string
+  /** Faces that would receive the active color on the next click. */
+  paintHover: PaintTarget[]
 
   setTheme: (theme: ColorTheme) => void
   setViewMode: (mode: ViewMode) => void
@@ -55,12 +66,15 @@ export interface UiStore {
   setRoomShapePreset: (id: RoomShapeId) => void
   openRoomShapes: () => void
   closeRoomShapes: () => void
+  setPaintScope: (scope: PaintScope) => void
+  setPaintColor: (color: string) => void
+  setPaintHover: (targets: PaintTarget[]) => void
 }
 
 const initialTheme = readStoredTheme()
 applyTheme(initialTheme)
 
-export const useUiStore = create<UiStore>((set) => ({
+export const useUiStore = create<UiStore>((set, get) => ({
   theme: initialTheme,
   viewMode: '2d',
   projection: 'perspective',
@@ -79,6 +93,9 @@ export const useUiStore = create<UiStore>((set) => ({
   cancelDrawSignal: 0,
   roomShapePreset: null,
   roomShapesOpen: false,
+  paintScope: 'wall',
+  paintColor: PAINT_PRESETS[0].color,
+  paintHover: [],
 
   setTheme: (theme) => {
     storeTheme(theme)
@@ -96,6 +113,7 @@ export const useUiStore = create<UiStore>((set) => ({
   setPlanTool: (tool) =>
     set((s) => ({
       planTool: tool,
+      paintHover: [],
       roomShapesOpen: tool === 'room',
       roomShapePreset: tool === 'select' ? null : s.roomShapePreset,
     })),
@@ -107,10 +125,18 @@ export const useUiStore = create<UiStore>((set) => ({
     set((s) => ({
       cancelDrawSignal: s.cancelDrawSignal + 1,
       planTool: 'select',
+      paintHover: [],
       roomShapesOpen: false,
       roomShapePreset: null,
     })),
   setRoomShapePreset: (id) => set({ roomShapePreset: id, roomShapesOpen: false }),
   openRoomShapes: () => set({ roomShapesOpen: true }),
   closeRoomShapes: () => set({ roomShapesOpen: false, roomShapePreset: null }),
+  setPaintScope: (paintScope) => set({ paintScope, paintHover: [] }),
+  setPaintColor: (paintColor) => set({ paintColor }),
+  setPaintHover: (targets) => {
+    const current = get().paintHover
+    if (samePaintTargets(current, targets)) return
+    set({ paintHover: targets })
+  },
 }))

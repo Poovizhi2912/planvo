@@ -1,6 +1,7 @@
 import { useLayoutEffect, useMemo, useRef, useEffect } from 'react'
 import { Canvas, useThree } from '@react-three/fiber'
 import {
+  Edges,
   GizmoHelper,
   GizmoViewport,
   OrbitControls,
@@ -14,7 +15,8 @@ import { createFootprintGeometry } from '../../geometry/footprint'
 import { buildWallSegments, roomLoopCornerPad } from '../../geometry/walls'
 import type { Shape, Stair, Wall } from '../../model/types'
 import { assignPickMetadata, createSceneEventManager, setNonPickable } from './sceneEvents'
-import { useElementPicker } from './useElementPicker'
+import { useElementPicker, usePaintHover } from './useElementPicker'
+import { DEFAULT_WALL_COLOR, localPlusZIsInterior, resolveFaceColor } from '../../geometry/wallPaint'
 import { getKeyboardNavSurface, setKeyboardNavSurface } from './keyboardNav'
 import { WasdCameraMove } from './WasdCameraMove'
 import { OpeningMeshes } from './OpeningMeshes'
@@ -87,13 +89,41 @@ function WallMeshes({
   onPick: ReturnType<typeof useElementPicker>
 }) {
   const openings = useSceneStore((s) => s.document.openings)
+  const shapes = useSceneStore((s) => s.document.shapes)
   const selection = useSceneStore((s) => s.selection)
   const selected = isSelected(selection, wall.id, 'wall')
+  const planTool = useUiStore((s) => s.planTool)
+  const paintHover = useUiStore((s) => s.paintHover)
+  const paintColor = useUiStore((s) => s.paintColor)
+  const paintHoverHandlers = usePaintHover()
 
   const segments = useMemo(
     () => buildWallSegments(wall, baseY, openings.filter((o) => o.wallId === wall.id)),
     [wall, baseY, openings],
   )
+
+  const room = wall.roomId ? (shapes.find((shape) => shape.id === wall.roomId) ?? null) : null
+  const plusZInterior = localPlusZIsInterior(wall, room)
+  const preview = planTool === 'paint'
+  const interiorColor = resolveFaceColor(
+    wall,
+    'interior',
+    paintHover,
+    paintColor,
+    preview,
+    DEFAULT_WALL_COLOR,
+  )
+  const exteriorColor = resolveFaceColor(
+    wall,
+    'exterior',
+    paintHover,
+    paintColor,
+    preview,
+    DEFAULT_WALL_COLOR,
+  )
+  const clipPlanes = clipPlane ? [clipPlane] : []
+  const plusZ = plusZInterior ? interiorColor : exteriorColor
+  const minusZ = plusZInterior ? exteriorColor : interiorColor
 
   const register = (mesh: THREE.Mesh | null) => {
     if (mesh) assignPickMetadata(mesh, 'wall', wall.id)
@@ -111,13 +141,16 @@ function WallMeshes({
           castShadow
           receiveShadow
           onClick={onPick}
+          {...paintHoverHandlers}
         >
           <boxGeometry args={[seg.length + lengthPad, seg.height, seg.thickness]} />
-          <meshStandardMaterial
-            color={selected ? 0x3b82f6 : 0xd4d0c8}
-            roughness={0.88}
-            clippingPlanes={clipPlane ? [clipPlane] : []}
-          />
+          <meshStandardMaterial attach="material-0" color={DEFAULT_WALL_COLOR} roughness={0.88} clippingPlanes={clipPlanes} />
+          <meshStandardMaterial attach="material-1" color={DEFAULT_WALL_COLOR} roughness={0.88} clippingPlanes={clipPlanes} />
+          <meshStandardMaterial attach="material-2" color={DEFAULT_WALL_COLOR} roughness={0.88} clippingPlanes={clipPlanes} />
+          <meshStandardMaterial attach="material-3" color={DEFAULT_WALL_COLOR} roughness={0.88} clippingPlanes={clipPlanes} />
+          <meshStandardMaterial attach="material-4" color={plusZ} roughness={0.88} clippingPlanes={clipPlanes} />
+          <meshStandardMaterial attach="material-5" color={minusZ} roughness={0.88} clippingPlanes={clipPlanes} />
+          {selected && <Edges threshold={15} color="#3b82f6" raycast={() => null} />}
         </mesh>
       ))}
     </>
@@ -137,6 +170,7 @@ function ShapeMesh({
 }) {
   const selection = useSceneStore((s) => s.selection)
   const selected = isSelected(selection, shape.id, 'shape')
+  const paintHoverHandlers = usePaintHover()
 
   const geom = useMemo(
     () => createFootprintGeometry(shape.points, shape.extrudeHeight ?? 0.06, elevation),
@@ -152,6 +186,7 @@ function ShapeMesh({
       castShadow
       receiveShadow
       onClick={onPick}
+      {...paintHoverHandlers}
     >
       <meshStandardMaterial
         color={selected ? 0x93c5fd : shape.kind === 'zone' ? 0xe8e4dc : 0xcfc8bc}
@@ -421,6 +456,7 @@ export function Scene3DView() {
       onPointerEnter={() => setKeyboardNavSurface('3d')}
       onPointerLeave={() => {
         if (getKeyboardNavSurface() === '3d') setKeyboardNavSurface(null)
+        useUiStore.getState().setPaintHover([])
       }}
     >
       <div className="view-canvas-host">
@@ -431,6 +467,10 @@ export function Scene3DView() {
           resize={{ scroll: false, debounce: { scroll: 50, resize: 0 } }}
           events={createSceneEventManager}
           onPointerMissed={(e) => {
+            if (useUiStore.getState().planTool === 'paint') {
+              useUiStore.getState().setPaintHover([])
+              return
+            }
             if (e.button === 0) useSceneStore.getState().clearSelection()
           }}
         >
