@@ -12,7 +12,7 @@ import { useSceneStore, isSelected } from '../../store/sceneStore'
 import { useUiStore } from '../../store/uiStore'
 import { createFootprintGeometry } from '../../geometry/footprint'
 import { buildWallSegments, roomLoopCornerPad } from '../../geometry/walls'
-import type { Shape, Wall } from '../../model/types'
+import type { Shape, Stair, Wall } from '../../model/types'
 import { assignPickMetadata, createSceneEventManager, setNonPickable } from './sceneEvents'
 import { useElementPicker } from './useElementPicker'
 import { getKeyboardNavSurface, setKeyboardNavSurface } from './keyboardNav'
@@ -207,6 +207,41 @@ function RoofMesh({
   )
 }
 
+function StairMesh({
+  stair,
+  elevation,
+  onPick,
+}: {
+  stair: Stair
+  elevation: number
+  onPick: ReturnType<typeof useElementPicker>
+}) {
+  const steps = Math.max(1, stair.steps)
+  const stepH = stair.rise / steps
+  const stepD = stair.run / steps
+  return (
+    <group
+      position={[stair.origin.x, elevation, stair.origin.y]}
+      rotation={[0, -stair.rotation, 0]}
+    >
+      {Array.from({ length: steps }).map((_, i) => (
+        <mesh key={i} position={[i * stepD + stepD / 2, (i + 0.5) * stepH, 0]} castShadow>
+          <boxGeometry args={[stepD, stepH, stair.width]} />
+          <meshStandardMaterial color="#d97706" />
+        </mesh>
+      ))}
+      <mesh
+        ref={(mesh) => mesh && assignPickMetadata(mesh, 'stair', stair.id)}
+        position={[stair.run / 2, stair.rise / 2, 0]}
+        onClick={onPick}
+      >
+        <boxGeometry args={[Math.max(stair.run, 0.05), Math.max(stair.rise, 0.05), stair.width]} />
+        <meshBasicMaterial transparent opacity={0} depthWrite={false} />
+      </mesh>
+    </group>
+  )
+}
+
 function SceneContent() {
   const document = useSceneStore((s) => s.document)
   const selection = useSceneStore((s) => s.selection)
@@ -333,31 +368,9 @@ function SceneContent() {
                 </mesh>
               )
             })}
-            {stairs.map((st) => {
-              const stepH = st.rise / st.steps
-              const stepD = st.run / st.steps
-              return (
-                <group key={st.id} position={[st.origin.x, level.elevation, st.origin.y]}>
-                  {Array.from({ length: st.steps }).map((_, i) => (
-                    <mesh
-                      key={i}
-                      position={[i * stepD + stepD / 2, (i + 0.5) * stepH, st.width / 2]}
-                    >
-                      <boxGeometry args={[stepD, stepH, st.width]} />
-                      <meshStandardMaterial color="#d97706" />
-                    </mesh>
-                  ))}
-                  <mesh
-                    ref={(mesh) => mesh && assignPickMetadata(mesh, 'stair', st.id)}
-                    position={[st.run / 2, st.rise / 2, st.width / 2]}
-                    onClick={onPick}
-                  >
-                    <boxGeometry args={[st.run, st.rise, st.width]} />
-                    <meshBasicMaterial transparent opacity={0} depthWrite={false} />
-                  </mesh>
-                </group>
-              )
-            })}
+            {stairs.map((st) => (
+              <StairMesh key={st.id} stair={st} elevation={level.elevation} onPick={onPick} />
+            ))}
             {assets.map((asset) => (
               <AssetMesh
                 key={asset.id}

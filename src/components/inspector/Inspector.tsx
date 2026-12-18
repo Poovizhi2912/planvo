@@ -238,7 +238,7 @@ export function Inspector() {
             )}
             {stair && (
               <p className="inspector-meta">
-                {stair.steps}R · rise {formatLength(stair.rise, units)}
+                {stair.steps}R · run {formatLength(stair.run, units)} · rise {formatLength(stair.rise, units)}
               </p>
             )}
             {asset && <p className="inspector-meta">{asset.label}</p>}

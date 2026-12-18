@@ -2,6 +2,14 @@ import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } fr
 import { formatLength, metersToDisplay, unitLabel } from '../../model/units'
 import { distance as dist2, midpoint as mid2, projectOntoSegment } from '../../geometry/math'
 import type { ElementKind, SceneDocument, Vec2, Wall } from '../../model/types'
+import {
+  MIN_STAIR_RUN,
+  stairFootprint,
+  stairFromEndpoints,
+  stairTreadLines,
+  stairUpArrow,
+  type StairRun,
+} from '../../geometry/stairs'
 import { useSceneStore, isSelected, getLevel } from '../../store/sceneStore'
 import { useUiStore, type PlanTool } from '../../store/uiStore'
 import {
@@ -101,6 +109,7 @@ function resolveDraftSegment(
   planTool: PlanTool,
   wallDraftStart: Vec2 | null,
   beamDraftStart: Vec2 | null,
+  stairDraftStart: Vec2 | null,
   roomPoints: Vec2[],
   measurePts: Vec2[],
   draftCursor: Vec2 | null,
@@ -112,6 +121,9 @@ function resolveDraftSegment(
   if (planTool === 'beam' && beamDraftStart) {
     return { start: beamDraftStart, end: draftCursor }
   }
+  if (planTool === 'stair' && stairDraftStart) {
+    return { start: stairDraftStart, end: draftCursor }
+  }
   if (planTool === 'room' && roomPoints.length > 0) {
     return { start: roomPoints[roomPoints.length - 1], end: draftCursor }
   }
@@ -119,6 +131,78 @@ function resolveDraftSegment(
     return { start: measurePts[0], end: draftCursor }
   }
   return null
+}
+
+function screenPoints(points: Vec2[], toScreen: (p: Vec2) => { x: number; y: number }) {
+  return points
+    .map((p) => toScreen(p))
+    .map((p) => `${p.x},${p.y}`)
+    .join(' ')
+}
+
+function StairPlanShape({
+  stair,
+  toScreen,
+  selected = false,
+  preview = false,
+  onPointerDown,
+  onClick,
+}: {
+  stair: StairRun
+  toScreen: (p: Vec2) => { x: number; y: number }
+  selected?: boolean
+  preview?: boolean
+  onPointerDown?: (e: React.PointerEvent) => void
+  onClick?: (e: React.MouseEvent) => void
+}) {
+  const stroke = selected ? 'var(--sel-stroke)' : 'var(--rust)'
+  const treads = stairTreadLines(stair)
+  const arrow = stairUpArrow(stair)
+  const arrowScreen = arrow
+    ? {
+        tail: toScreen(arrow.tail),
+        head: toScreen(arrow.head),
+        left: toScreen(arrow.left),
+        right: toScreen(arrow.right),
+      }
+    : null
+  return (
+    <g pointerEvents={preview ? 'none' : undefined}>
+      <polygon
+        points={screenPoints(stairFootprint(stair), toScreen)}
+        fill={selected ? 'var(--sel-fill)' : 'var(--stair-fill)'}
+        stroke={stroke}
+        strokeWidth={selected ? 2 : 1.5}
+        strokeDasharray={preview ? '6 4' : undefined}
+        onPointerDown={onPointerDown}
+        onClick={onClick}
+      />
+      {treads.map((line, i) => {
+        const a = toScreen(line.a)
+        const b = toScreen(line.b)
+        return (
+          <line
+            key={i}
+            x1={a.x}
+            y1={a.y}
+            x2={b.x}
+            y2={b.y}
+            stroke={stroke}
+            strokeWidth={1}
+            pointerEvents="none"
+          />
+        )
+      })}
+      {arrowScreen && (
+        <g pointerEvents="none" stroke={stroke} strokeWidth={1.4} fill="none">
+          <line x1={arrowScreen.tail.x} y1={arrowScreen.tail.y} x2={arrowScreen.head.x} y2={arrowScreen.head.y} />
+          <polyline
+            points={`${arrowScreen.left.x},${arrowScreen.left.y} ${arrowScreen.head.x},${arrowScreen.head.y} ${arrowScreen.right.x},${arrowScreen.right.y}`}
+          />
+        </g>
+      )}
+    </g>
+  )
 }
 
 type PanDragState = { kind: 'pan'; sx: number; sy: number; px: number; py: number }
@@ -189,6 +273,7 @@ export function PlanView2D() {
 
   const [wallDraftStart, setWallDraftStart] = useState<Vec2 | null>(null)
   const [beamDraftStart, setBeamDraftStart] = useState<Vec2 | null>(null)
+  const [stairDraftStart, setStairDraftStart] = useState<Vec2 | null>(null)
   const [wallCursor, setWallCursor] = useState<Vec2 | null>(null)
   const [roomPoints, setRoomPoints] = useState<Vec2[]>([])
   const [measurePts, setMeasurePts] = useState<Vec2[]>([])
@@ -216,6 +301,7 @@ export function PlanView2D() {
   const removeSelected = useSceneStore((s) => s.removeSelected)
 
   const planTool = useUiStore((s) => s.planTool)
+  const setPlanTool = useUiStore((s) => s.setPlanTool)
   const showDimensions = useUiStore((s) => s.showDimensions)
   const showAxisGuides = useUiStore((s) => s.showAxisGuides)
   const showSnapGrid = useUiStore((s) => s.showSnapGrid)
@@ -358,6 +444,7 @@ export function PlanView2D() {
     wallChainRef.current = []
     setWallDraftStart(null)
     setBeamDraftStart(null)
+    setStairDraftStart(null)
     setWallCursor(null)
     setRoomPoints([])
     setMeasurePts([])
@@ -427,6 +514,20 @@ export function PlanView2D() {
     [snapEnabled, gridSize],
   )
 
+  const commitStair = useCallback(
+    (start: Vec2, end: Vec2) => {
+      if (!level || dist2(start, end) < MIN_STAIR_RUN) return
+      const id = addStair({
+        levelId: activeLevelId,
+        ...stairFromEndpoints(start, end, level.height),
+      })
+      select([{ id, kind: 'stair' }])
+      setStairDraftStart(null)
+      setWallCursor(null)
+    },
+    [level, activeLevelId, addStair, select],
+  )
+
   const commitDraftPoint = useCallback(
     (world: Vec2) => {
       const snapped = applySnap(world, snapEnabled, gridSize)
@@ -466,6 +567,11 @@ export function PlanView2D() {
         return
       }
 
+      if (planTool === 'stair' && stairDraftStart) {
+        commitStair(stairDraftStart, snapped)
+        return
+      }
+
       if (planTool === 'room') {
         if (roomPoints.length >= 3 && nearPoint(snapped, roomPoints[0], CLOSE_ROOM_TOL)) {
           finishRoom()
@@ -486,6 +592,7 @@ export function PlanView2D() {
       planTool,
       wallDraftStart,
       beamDraftStart,
+      stairDraftStart,
       roomPoints,
       snapEnabled,
       gridSize,
@@ -496,6 +603,7 @@ export function PlanView2D() {
       select,
       finishRoom,
       registerWallSegment,
+      commitStair,
     ],
   )
 
@@ -574,6 +682,12 @@ export function PlanView2D() {
             setWallCursor(null)
             return
           }
+          if (planTool === 'stair' && stairDraftStart) {
+            e.preventDefault()
+            setStairDraftStart(null)
+            setWallCursor(null)
+            return
+          }
           if (
             planTool === 'wall' &&
             wallDraftStart &&
@@ -588,6 +702,7 @@ export function PlanView2D() {
 
       if (e.key === 'Escape') {
         cancelDraft()
+        setPlanTool('select')
         setPreview(emptyPreview())
         dragRef.current = null
       }
@@ -609,6 +724,7 @@ export function PlanView2D() {
           planTool,
           wallDraftStart,
           beamDraftStart,
+          stairDraftStart,
           roomPoints,
           measurePts,
           wallCursor,
@@ -624,9 +740,11 @@ export function PlanView2D() {
   }, [
     cancelDraft,
     planTool,
+    setPlanTool,
     removeSelected,
     wallDraftStart,
     beamDraftStart,
+    stairDraftStart,
     roomPoints,
     measurePts,
     wallCursor,
@@ -724,7 +842,7 @@ export function PlanView2D() {
   }, [gridSize, pan, scale, viewH, showSnapGrid])
 
   const onCanvasContextMenu = (e: React.MouseEvent) => {
-    if (planTool === 'wall') e.preventDefault()
+    if (planTool === 'wall' || (planTool === 'stair' && stairDraftStart)) e.preventDefault()
   }
 
   const onCanvasPointerDown = (e: React.PointerEvent) => {
@@ -732,6 +850,13 @@ export function PlanView2D() {
       e.preventDefault()
       e.stopPropagation()
       stopWallDraft()
+      return
+    }
+    if (e.button === 2 && planTool === 'stair' && stairDraftStart) {
+      e.preventDefault()
+      e.stopPropagation()
+      setStairDraftStart(null)
+      setWallCursor(null)
       return
     }
     if (e.button === 1 || e.button === 2 || (e.button === 0 && e.shiftKey)) {
@@ -834,16 +959,12 @@ export function PlanView2D() {
 
     if (planTool === 'stair' && level) {
       e.stopPropagation()
-      const id = addStair({
-        levelId: activeLevelId,
-        origin: world,
-        width: 1.2,
-        run: 3.5,
-        rise: level.height,
-        steps: 18,
-        rotation: 0,
-      })
-      select([{ id, kind: 'stair' }])
+      if (!stairDraftStart) {
+        setStairDraftStart(world)
+        setWallCursor(world)
+      } else {
+        commitStair(stairDraftStart, world)
+      }
       return
     }
 
@@ -938,6 +1059,7 @@ export function PlanView2D() {
       !d &&
       ((planTool === 'wall' && wallDraftStart) ||
         (planTool === 'beam' && beamDraftStart) ||
+        (planTool === 'stair' && stairDraftStart) ||
         (planTool === 'room' && roomPoints.length > 0) ||
         (planTool === 'measure' && measurePts.length === 1))
     if (drafting && !draftDimsEditing) setWallCursor(worldHover)
@@ -1031,11 +1153,14 @@ export function PlanView2D() {
     }
 
     if (d.kind === 'moveStair') {
+      const delta = { x: world.x - d.grab.x, y: world.y - d.grab.y }
       setPreview({
         ...previewRef.current,
         stairs: {
           ...previewRef.current.stairs,
-          [d.stairId]: { origin: world },
+          [d.stairId]: {
+            origin: { x: d.origin0.x + delta.x, y: d.origin0.y + delta.y },
+          },
         },
       })
     }
@@ -1159,6 +1284,7 @@ export function PlanView2D() {
     planTool,
     wallDraftStart,
     beamDraftStart,
+    stairDraftStart,
     roomPoints,
     measurePts,
     wallCursor,
@@ -1170,6 +1296,10 @@ export function PlanView2D() {
     ? Math.abs(draftSegment.end.y - draftSegment.start.y)
     : 0
   const draftLength = draftSegment ? dist2(draftSegment.start, draftSegment.end) : 0
+  const draftStair =
+    planTool === 'stair' && level && draftSegment && draftLength >= 0.05
+      ? stairFromEndpoints(draftSegment.start, draftSegment.end, level.height)
+      : null
 
   const draftStroke =
     planTool === 'room'
@@ -1573,17 +1703,13 @@ export function PlanView2D() {
         })}
 
         {visibleStairs.map((st) => {
-          const o = toScreen(st.origin)
           const sel = isSelected(selection, st.id, 'stair')
           return (
-            <rect
+            <StairPlanShape
               key={st.id}
-              x={o.x}
-              y={o.y}
-              width={st.run * scale}
-              height={st.width * scale}
-              fill={sel ? 'var(--sel-fill)' : 'var(--stair-fill)'}
-              stroke={sel ? 'var(--sel-stroke)' : 'var(--rust)'}
+              stair={st}
+              toScreen={toScreen}
+              selected={sel}
               onPointerDown={(e) => startMoveStair(e, st.id, st.origin)}
               onClick={(e) => {
                 e.stopPropagation()
@@ -1668,8 +1794,19 @@ export function PlanView2D() {
           </g>
         )}
 
+        {planTool === 'stair' && stairDraftStart && (
+          <circle
+            cx={toScreen(stairDraftStart).x}
+            cy={toScreen(stairDraftStart).y}
+            r={4.5}
+            fill="var(--rust)"
+            pointerEvents="none"
+          />
+        )}
+
         {draftSegment && (
           <g pointerEvents="none" className="draft-preview-glyphs">
+            {draftStair && <StairPlanShape stair={draftStair} toScreen={toScreen} preview />}
             {draftDeltaX > 0.02 && draftDeltaY > 0.02 && (
               <>
                 {(() => {
@@ -1704,15 +1841,17 @@ export function PlanView2D() {
                 })()}
               </>
             )}
-            <line
-              x1={toScreen(draftSegment.start).x}
-              y1={toScreen(draftSegment.start).y}
-              x2={toScreen(draftSegment.end).x}
-              y2={toScreen(draftSegment.end).y}
-              stroke={draftStroke}
-              strokeWidth={planTool === 'beam' ? 4 : 2}
-              strokeDasharray={planTool === 'wall' || planTool === 'beam' ? '6 4' : '4 3'}
-            />
+            {planTool !== 'stair' && (
+              <line
+                x1={toScreen(draftSegment.start).x}
+                y1={toScreen(draftSegment.start).y}
+                x2={toScreen(draftSegment.end).x}
+                y2={toScreen(draftSegment.end).y}
+                stroke={draftStroke}
+                strokeWidth={planTool === 'beam' ? 4 : 2}
+                strokeDasharray={planTool === 'wall' || planTool === 'beam' ? '6 4' : '4 3'}
+              />
+            )}
             {showDimensions && draftLength >= 0.1 && (
               <text
                 x={(toScreen(draftSegment.start).x + toScreen(draftSegment.end).x) / 2}

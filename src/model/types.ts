@@ -97,13 +97,15 @@ export interface Stair {
   id: string
   levelId: string
   name?: string
+  /** Start of the centerline (first point). Width is centered on the run. */
   origin: Vec2
   width: number
-  /** Run length along primary axis (m) */
+  /** Distance from the first point to the second point (m) */
   run: number
   /** Total rise to next level (m) */
   rise: number
   steps: number
+  /** Plan angle of the run, radians, from the first point toward the second. */
   rotation: number
 }
 
