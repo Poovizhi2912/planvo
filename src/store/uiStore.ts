@@ -2,6 +2,7 @@ import { create } from 'zustand'
 import type { RoomShapeId } from '../geometry/roomShapes'
 import type { CameraProjection, ClipSettings, ViewMode } from '../model/types'
 import type { Vec2 } from '../model/types'
+import { applyTheme, readStoredTheme, storeTheme, type ColorTheme } from '../theme'
 
 export type PlanTool =
   | 'select'
@@ -16,6 +17,7 @@ export type PlanTool =
   | 'room'
 
 export interface UiStore {
+  theme: ColorTheme
   viewMode: ViewMode
   projection: CameraProjection
   clip: ClipSettings
@@ -35,6 +37,7 @@ export interface UiStore {
   roomShapePreset: RoomShapeId | null
   roomShapesOpen: boolean
 
+  setTheme: (theme: ColorTheme) => void
   setViewMode: (mode: ViewMode) => void
   setProjection: (p: CameraProjection) => void
   setClip: (patch: Partial<ClipSettings>) => void
@@ -54,7 +57,11 @@ export interface UiStore {
   closeRoomShapes: () => void
 }
 
+const initialTheme = readStoredTheme()
+applyTheme(initialTheme)
+
 export const useUiStore = create<UiStore>((set) => ({
+  theme: initialTheme,
   viewMode: '2d',
   projection: 'perspective',
   clip: { enabled: false, height: 1.5 },
@@ -73,6 +80,11 @@ export const useUiStore = create<UiStore>((set) => ({
   roomShapePreset: null,
   roomShapesOpen: false,
 
+  setTheme: (theme) => {
+    storeTheme(theme)
+    applyTheme(theme)
+    set({ theme })
+  },
   setViewMode: (mode) => set({ viewMode: mode }),
   setProjection: (p) => set({ projection: p }),
   setClip: (patch) => set((s) => ({ clip: { ...s.clip, ...patch } })),

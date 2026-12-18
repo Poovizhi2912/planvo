@@ -1,25 +1,37 @@
-import { useRef } from 'react'
+import { useRef, useState } from 'react'
 import { InlineEditableText } from '../ui/InlineEditableText'
-import { downloadGlb } from '../../export/glbExport'
-import { downloadJson, parseSceneJson } from '../../export/jsonExport'
+import { downloadJson } from '../../export/jsonExport'
+import { importFiles } from '../../import/importFiles'
 import { useSceneStore } from '../../store/sceneStore'
 import { useUiStore } from '../../store/uiStore'
 
 export function Toolbar() {
   const fileRef = useRef<HTMLInputElement>(null)
+  const [importError, setImportError] = useState<string | null>(null)
+  const [importing, setImporting] = useState(false)
 
   const document = useSceneStore((s) => s.document)
   const setUnits = useSceneStore((s) => s.setUnits)
   const setProjectName = useSceneStore((s) => s.setProjectName)
-  const loadDocument = useSceneStore((s) => s.loadDocument)
 
   const viewMode = useUiStore((s) => s.viewMode)
   const setViewMode = useUiStore((s) => s.setViewMode)
   const projection = useUiStore((s) => s.projection)
   const setProjection = useUiStore((s) => s.setProjection)
 
-  const onImport = async (file: File) => {
-    loadDocument(parseSceneJson(await file.text()))
+  const onImport = async (files: File[]) => {
+    setImporting(true)
+    setImportError(null)
+    try {
+      const result = await importFiles(files)
+      if (result.kind === 'models' && useUiStore.getState().viewMode === '2d') {
+        setViewMode('3d')
+      }
+    } catch (err) {
+      setImportError(err instanceof Error ? err.message : 'Could not import that file.')
+    } finally {
+      setImporting(false)
+    }
   }
 
   return (
@@ -84,23 +96,32 @@ export function Toolbar() {
         <button type="button" className="btn-outline" onClick={() => downloadJson(document)}>
           Export JSON
         </button>
-        <button type="button" className="btn-rust" onClick={() => void downloadGlb(document)}>
-          Export GLB
-        </button>
-        <button type="button" className="btn-ghost" onClick={() => fileRef.current?.click()}>
-          Import
+        <button
+          type="button"
+          className="btn-ghost"
+          disabled={importing}
+          title="Import a JSON scene, or a GLB / GLTF model"
+          onClick={() => fileRef.current?.click()}
+        >
+          {importing ? 'Importing…' : 'Import'}
         </button>
         <input
           ref={fileRef}
           type="file"
-          accept="application/json,.json"
+          accept=".json,.glb,.gltf,application/json,model/gltf-binary,model/gltf+json"
+          multiple
           hidden
           onChange={(e) => {
-            const f = e.target.files?.[0]
-            if (f) void onImport(f)
+            const files = e.target.files ? Array.from(e.target.files) : []
             e.target.value = ''
+            if (files.length) void onImport(files)
           }}
         />
+        {importError && (
+          <span className="import-error" role="alert">
+            {importError}
+          </span>
+        )}
       </div>
     </header>
   )

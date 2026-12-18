@@ -15,7 +15,7 @@
   padding: 0.55rem 1rem;
   background: var(--card);
   border-bottom: 1px solid var(--border);
-  box-shadow: 0 1px 0 rgba(255, 255, 255, 0.8) inset;
+  box-shadow: 0 1px 0 var(--topbar-inset) inset;
   z-index: 20;
 }
 
@@ -59,7 +59,7 @@
 
 .project-name-input {
   border: 1px solid var(--rust);
-  background: #fff;
+  background: var(--input-bg);
   color: var(--text);
   font: inherit;
   min-width: 8rem;
@@ -91,7 +91,7 @@
 
 .view-mode button.active {
   background: var(--rust);
-  color: #fff;
+  color: var(--on-accent);
 }
 
 .ortho-toggle {
@@ -120,7 +120,7 @@
   height: 2rem;
   border-radius: 8px;
   border: 1px solid var(--border);
-  background: #fff;
+  background: var(--surface);
   cursor: pointer;
 }
 
@@ -144,20 +144,32 @@
 
 .btn-outline {
   border: 1px solid var(--rust);
-  background: #fff;
+  background: var(--surface);
   color: var(--rust-dark);
 }
 
 .btn-rust {
   border: 1px solid var(--rust-dark);
   background: var(--rust);
-  color: #fff;
+  color: var(--on-accent);
 }
 
 .btn-ghost {
   border: 1px solid var(--border);
   background: transparent;
   color: var(--muted);
+}
+
+.btn-ghost:disabled {
+  opacity: 0.6;
+  cursor: progress;
+}
+
+.import-error {
+  flex-basis: 100%;
+  color: var(--error-text);
+  font-size: 0.72rem;
+  text-align: right;
 }
 
 /* ── Editor stage ── */
@@ -220,11 +232,11 @@
   display: flex;
   flex-direction: column;
   min-height: 0;
-  background: rgba(255, 255, 255, 0.97);
+  background: var(--panel-bg);
   border: 1px solid var(--border);
   border-radius: 18px;
   padding: 0.85rem 0.9rem 0.9rem;
-  box-shadow: 0 12px 36px rgba(44, 36, 25, 0.1);
+  box-shadow: var(--panel-shadow);
   overflow: hidden;
 }
 
@@ -292,13 +304,13 @@
 
 .scene-level-list .level-row {
   border: none;
-  background: #f8f3ec;
+  background: var(--surface-muted);
   border-radius: 12px;
 }
 
 .scene-level-list li.active .level-row {
-  background: #fff0e3;
-  box-shadow: inset 0 0 0 1px #e8c4a4;
+  background: var(--surface-active);
+  box-shadow: inset 0 0 0 1px var(--surface-active-border);
 }
 
 .scene-level-list .level-vis-toggle {
@@ -361,8 +373,8 @@
 }
 
 .element-tree-row.is-selected {
-  background: #fff0e3;
-  box-shadow: inset 0 0 0 1px #e8c4a4;
+  background: var(--surface-active);
+  box-shadow: inset 0 0 0 1px var(--surface-active-border);
 }
 
 .element-tree-chevron,
@@ -420,7 +432,7 @@
   width: 1.45rem;
   height: 1.45rem;
   border-radius: 7px;
-  background: #f4efe8;
+  background: var(--tool-btn-bg);
   color: var(--rust-dark);
   flex-shrink: 0;
 }
@@ -443,11 +455,11 @@
   border: 1px solid var(--rust);
   border-radius: 6px;
   padding: 0.1rem 0.25rem;
-  background: #fff;
+  background: var(--input-bg);
 }
 
 .element-tree-children {
-  border-left: 1px solid #e8ddd0;
+  border-left: 1px solid var(--tree-indent-border);
   margin-left: 0.9rem;
 }
 
@@ -494,10 +506,10 @@
   flex-direction: column;
   gap: 0.35rem;
   padding: 0.45rem;
-  background: rgba(255, 255, 255, 0.95);
+  background: var(--tool-surface);
   border: 1px solid var(--border);
   border-radius: 999px;
-  box-shadow: 0 10px 28px rgba(44, 36, 25, 0.1);
+  box-shadow: var(--panel-shadow);
 }
 
 .tool-palette-btn {
@@ -509,7 +521,7 @@
   padding: 0;
   border: none;
   border-radius: 12px;
-  background: #f4efe8;
+  background: var(--tool-btn-bg);
   color: var(--rust-dark);
   cursor: pointer;
   transition:
@@ -523,12 +535,12 @@
 }
 
 .tool-palette-btn:hover {
-  background: #efe6dc;
+  background: var(--tool-btn-hover);
 }
 
 .tool-palette-btn.active {
   background: var(--rust);
-  color: #fff;
+  color: var(--on-accent);
   box-shadow: 0 2px 8px rgba(109, 52, 16, 0.35);
 }
 
@@ -583,7 +595,7 @@
   padding: 0.45rem 0.25rem;
   border: 1px solid var(--border);
   border-radius: 10px;
-  background: #fff;
+  background: var(--surface);
   cursor: pointer;
   font: inherit;
   color: var(--text);
@@ -674,7 +686,7 @@
   text-align: left;
   border: 1px solid var(--border);
   border-radius: 10px;
-  background: #fff;
+  background: var(--surface);
   font: inherit;
   font-size: 0.72rem;
   display: flex;

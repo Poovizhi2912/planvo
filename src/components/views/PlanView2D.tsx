@@ -6,11 +6,16 @@ import { useSceneStore, isSelected, getLevel } from '../../store/sceneStore'
 import { useUiStore, type PlanTool } from '../../store/uiStore'
 import {
   buildDoorPlanSymbol,
-  buildWallPlanStripPolygons,
   doorSwingArcPath,
 } from '../../geometry/openings'
 import { DEFAULT_ROOM_WALL_THICKNESS, placeRoomShape } from '../../geometry/roomShapes'
 import { orderedRoomLoopWalls } from '../../geometry/walls'
+import {
+  buildMiteredWallPlanStripPolygons,
+  roomInteriorPolygon,
+  roomLoopHasOpenings,
+  roomWallBandPath,
+} from '../../geometry/wallOutline'
 import { applySnap, nearPoint, pointerToWorld } from './planCoords'
 import {
   PlanDraftDimensionBar,
@@ -309,6 +314,35 @@ export function PlanView2D() {
       const p = preview.assets[a.id]
       return p?.position ? { ...a, position: p.position } : a
     })
+
+  const roomPlanDecor = useMemo(() => {
+    const decor = new Map<
+      string,
+      { interior: Vec2[]; thickness: number; loop: Wall[] }
+    >()
+    for (const shape of visibleShapes) {
+      if (shape.kind !== 'room' || shape.points.length < 3) continue
+      const loop = orderedRoomLoopWalls(shape, visibleWalls)
+      if (loop.length < 3) continue
+      if (roomLoopHasOpenings(loop, document.openings)) continue
+      const thickness = loop[0]?.thickness ?? DEFAULT_ROOM_WALL_THICKNESS
+      decor.set(shape.id, {
+        interior: roomInteriorPolygon(shape.points, thickness),
+        thickness,
+        loop,
+      })
+    }
+    return decor
+  }, [visibleShapes, visibleWalls, document.openings])
+
+  const wallUsesRoomBand = useCallback(
+    (wall: Wall) => {
+      if (!wall.roomId) return false
+      const entry = roomPlanDecor.get(wall.roomId)
+      return entry?.loop.some((w) => w.id === wall.id) ?? false
+    },
+    [roomPlanDecor],
+  )
 
   const worldFromEvent = useCallback(
     (clientX: number, clientY: number) => {
@@ -1234,22 +1268,24 @@ export function PlanView2D() {
         ))}
 
         {visibleShapes.map((shape) => {
-          const pts = shape.points
+          const roomDecor = shape.kind === 'room' ? roomPlanDecor.get(shape.id) : undefined
+          const fillPoints = roomDecor?.interior ?? shape.points
+          const pts = fillPoints
             .map((p) => toScreen(p))
             .map((p) => `${p.x},${p.y}`)
             .join(' ')
           const sel = isSelected(selection, shape.id, 'shape')
           const centroid = {
-            x: shape.points.reduce((s, p) => s + p.x, 0) / shape.points.length,
-            y: shape.points.reduce((s, p) => s + p.y, 0) / shape.points.length,
+            x: fillPoints.reduce((s, p) => s + p.x, 0) / fillPoints.length,
+            y: fillPoints.reduce((s, p) => s + p.y, 0) / fillPoints.length,
           }
           return (
             <g key={shape.id}>
               <polygon
                 points={pts}
                 fill={sel ? 'var(--sel-fill)' : 'var(--room-fill)'}
-                stroke={sel ? 'var(--sel-stroke)' : 'var(--room-stroke)'}
-                strokeWidth={sel ? 2 : 1}
+                stroke={roomDecor ? 'none' : sel ? 'var(--sel-stroke)' : 'var(--room-stroke)'}
+                strokeWidth={roomDecor ? 0 : sel ? 2 : 1}
                 onPointerDown={(e) => startMoveShape(e, shape.id, shape.points)}
                 onClick={(e) => {
                   e.stopPropagation()
@@ -1284,9 +1320,38 @@ export function PlanView2D() {
           )
         })}
 
+        {Array.from(roomPlanDecor.entries()).map(([shapeId, decor]) => {
+          const shape = visibleShapes.find((s) => s.id === shapeId)
+          if (!shape) return null
+          const shapeSelected = isSelected(selection, shapeId, 'shape')
+          const wallSelected = decor.loop.some((w) => isSelected(selection, w.id, 'wall'))
+          const sel = shapeSelected || wallSelected
+          return (
+            <path
+              key={`room-band-${shapeId}`}
+              d={roomWallBandPath(shape.points, decor.thickness, toScreen)}
+              fill={sel ? 'var(--sel-wall)' : 'var(--wall-fill)'}
+              stroke={sel ? 'var(--sel-stroke)' : 'var(--wall-stroke)'}
+              strokeWidth={sel ? 2 : 1.5}
+              strokeLinejoin="round"
+              fillRule="evenodd"
+              pointerEvents="none"
+            />
+          )
+        })}
+
         {visibleWalls.map((wall) => {
           const wallOpenings = document.openings.filter((o) => o.wallId === wall.id)
-          const polys = buildWallPlanStripPolygons(wall, wallOpenings)
+          const roomShape = wall.roomId
+            ? visibleShapes.find((s) => s.id === wall.roomId)
+            : null
+          const polys = buildMiteredWallPlanStripPolygons(
+            wall,
+            wallOpenings,
+            visibleWalls,
+            roomShape ?? null,
+          )
+          const banded = wallUsesRoomBand(wall)
           const sel = isSelected(selection, wall.id, 'wall')
           const len = dist2(wall.start, wall.end)
           const mid = mid2(wall.start, wall.end)
@@ -1301,9 +1366,9 @@ export function PlanView2D() {
                   <polygon
                     key={pi}
                     points={pts.map((p) => `${p.x},${p.y}`).join(' ')}
-                    fill={sel ? 'var(--sel-wall)' : 'var(--wall-fill)'}
-                    stroke={sel ? 'var(--sel-stroke)' : 'var(--wall-stroke)'}
-                    strokeWidth={sel ? 2 : 1}
+                    fill={banded ? 'transparent' : sel ? 'var(--sel-wall)' : 'var(--wall-fill)'}
+                    stroke={banded ? 'none' : sel ? 'var(--sel-stroke)' : 'var(--wall-stroke)'}
+                    strokeWidth={banded ? 0 : sel ? 2 : 1}
                     onPointerDown={(e) => startMoveWall(e, wall)}
                     onClick={(e) => {
                       e.stopPropagation()
@@ -1549,19 +1614,30 @@ export function PlanView2D() {
           )
         })}
 
-        {planTool === 'room' && roomShapePreset && cursorWorld && (
-          <polygon
-            pointerEvents="none"
-            points={placeRoomShape(roomShapePreset, cursorWorld)
-              .map((p) => toScreen(p))
-              .map((p) => `${p.x},${p.y}`)
-              .join(' ')}
-            fill="rgba(139, 69, 19, 0.14)"
-            stroke="#2c2419"
-            strokeWidth={Math.max(2, DEFAULT_ROOM_WALL_THICKNESS * scale)}
-            strokeLinejoin="round"
-          />
-        )}
+        {planTool === 'room' && roomShapePreset && cursorWorld && (() => {
+          const footprint = placeRoomShape(roomShapePreset, cursorWorld)
+          const interior = roomInteriorPolygon(footprint, DEFAULT_ROOM_WALL_THICKNESS)
+          return (
+            <g pointerEvents="none">
+              <polygon
+                points={interior
+                  .map((p) => toScreen(p))
+                  .map((p) => `${p.x},${p.y}`)
+                  .join(' ')}
+                fill="var(--room-fill)"
+                stroke="none"
+              />
+              <path
+                d={roomWallBandPath(footprint, DEFAULT_ROOM_WALL_THICKNESS, toScreen)}
+                fill="var(--wall-fill)"
+                stroke="var(--wall-stroke)"
+                strokeWidth={1.5}
+                strokeLinejoin="round"
+                fillRule="evenodd"
+              />
+            </g>
+          )
+        })()}
 
         {roomPoints.length > 0 && (
           <g pointerEvents="none">

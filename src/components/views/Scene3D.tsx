@@ -18,12 +18,13 @@ import { useElementPicker } from './useElementPicker'
 import { getKeyboardNavSurface, setKeyboardNavSurface } from './keyboardNav'
 import { WasdCameraMove } from './WasdCameraMove'
 import { OpeningMeshes } from './OpeningMeshes'
+import { AssetMesh } from './AssetMesh'
 
 /** World origin — default orbit target and grid center. */
 const ORBIT_TARGET: [number, number, number] = [0, 0, 0]
 
 const MIN_ORBIT_DISTANCE = 4
-const MAX_ORBIT_DISTANCE = 72
+const MAX_ORBIT_DISTANCE = 280
 const MIN_ORTHO_ZOOM = 10
 const MAX_ORTHO_ZOOM = 96
 
@@ -333,21 +334,16 @@ function SceneContent() {
                 </group>
               )
             })}
-            {assets.map((a) => {
-              const sel = isSelected(selection, a.id, 'asset')
-              return (
-                <mesh
-                  key={a.id}
-                  ref={(mesh) => mesh && assignPickMetadata(mesh, 'asset', a.id)}
-                  position={[a.position.x, level.elevation + 0.4, a.position.y]}
-                  rotation={[0, a.rotation, 0]}
-                  onClick={onPick}
-                >
-                  <boxGeometry args={[1.2 * a.scale, 0.75 * a.scale, 0.6 * a.scale]} />
-                  <meshStandardMaterial color={sel ? 0x3b82f6 : '#6366f1'} />
-                </mesh>
-              )
-            })}
+            {assets.map((asset) => (
+              <AssetMesh
+                key={asset.id}
+                asset={asset}
+                elevation={level.elevation}
+                selected={isSelected(selection, asset.id, 'asset')}
+                clipPlane={clipPlane}
+                onPick={onPick}
+              />
+            ))}
             {roofs.map((roof) => (
               <RoofMesh
                 key={roof.id}

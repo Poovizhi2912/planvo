@@ -1,4 +1,7 @@
-:root {
+:root,
+[data-theme='light'] {
+  color-scheme: light;
+
   font-family: 'IBM Plex Sans', 'Segoe UI', system-ui, sans-serif;
   line-height: 1.45;
   font-weight: 400;
@@ -17,6 +20,35 @@
   --rust-soft: #f3e4d4;
   --shadow: 0 8px 32px rgba(44, 36, 25, 0.1);
 
+  --surface: #ffffff;
+  --surface-muted: #f8f3ec;
+  --surface-active: #fff0e3;
+  --surface-active-border: #e8c4a4;
+  --surface-active-soft: #fff4e8;
+  --surface-active-outline: #e8a86b;
+  --panel-bg: rgba(255, 255, 255, 0.97);
+  --panel-shadow: 0 12px 36px rgba(44, 36, 25, 0.1);
+  --tool-surface: rgba(255, 255, 255, 0.95);
+  --tool-btn-bg: #f4efe8;
+  --tool-btn-hover: #efe6dc;
+  --topbar-inset: rgba(255, 255, 255, 0.8);
+  --input-bg: #ffffff;
+  --on-accent: #ffffff;
+  --error-text: #b91c1c;
+  --tree-indent-border: #e8ddd0;
+  --edit-handle-fill: #ffffff;
+  --room-panel-bg: rgba(255, 252, 248, 0.98);
+  --room-panel-border: #efe4d6;
+  --room-tile-bg: #f4efe8;
+  --room-tile-hover: #efe6dc;
+  --room-tile-selected: #f6e0d0;
+  --room-tile-selected-border: #e2b08a;
+  --room-tile-selected-hover: #f3d8c4;
+  --room-tile-text: #2c2419;
+  --room-tile-muted: #5c4f43;
+  --room-foot-strong: #3d342c;
+  --room-close: #8a7b6c;
+
   --plan-bg: #faf6f1;
   --grid-major: #d9cfc2;
   --grid-minor: #ece4da;
@@ -24,7 +56,7 @@
   --axis-y: #3d8b7a;
   --wall-fill: #2c2419;
   --wall-stroke: #1a1510;
-  --room-fill: rgba(255, 255, 255, 0.55);
+  --room-fill: rgba(232, 220, 200, 0.72);
   --room-stroke: #c4b8a8;
   --sel-fill: rgba(139, 69, 19, 0.18);
   --sel-wall: #4a7fd4;
@@ -33,7 +65,74 @@
   --member-fill: #3d8b7a;
   --member-beam: #2f6f61;
   --stair-fill: rgba(180, 140, 90, 0.35);
+  --scene-3d-bg: #e8edf4;
+  --scene-grid-a: #b8c0cc;
+  --scene-grid-b: #d4dae3;
   --mono: 'IBM Plex Mono', 'Consolas', monospace;
+}
+
+[data-theme='dark'] {
+  color-scheme: dark;
+
+  --paper: #101218;
+  --paper-deep: #181c24;
+  --card: rgba(26, 30, 38, 0.94);
+  --text: #ece6dc;
+  --muted: #a39b90;
+  --border: #2f3541;
+  --rust: #d4844a;
+  --rust-dark: #f0a66a;
+  --rust-soft: rgba(212, 132, 74, 0.22);
+  --shadow: 0 12px 40px rgba(0, 0, 0, 0.45);
+
+  --surface: #232833;
+  --surface-muted: #1c212b;
+  --surface-active: rgba(212, 132, 74, 0.16);
+  --surface-active-border: rgba(212, 132, 74, 0.42);
+  --surface-active-soft: rgba(212, 132, 74, 0.12);
+  --surface-active-outline: rgba(212, 132, 74, 0.55);
+  --panel-bg: rgba(24, 28, 36, 0.96);
+  --panel-shadow: 0 12px 36px rgba(0, 0, 0, 0.4);
+  --tool-surface: rgba(28, 32, 40, 0.96);
+  --tool-btn-bg: #2a303c;
+  --tool-btn-hover: #343b48;
+  --topbar-inset: rgba(255, 255, 255, 0.04);
+  --input-bg: #1e232d;
+  --on-accent: #ffffff;
+  --error-text: #f87171;
+  --tree-indent-border: #3a4150;
+  --edit-handle-fill: #2a303c;
+  --room-panel-bg: rgba(26, 30, 38, 0.98);
+  --room-panel-border: #353b48;
+  --room-tile-bg: #2a303c;
+  --room-tile-hover: #343b48;
+  --room-tile-selected: rgba(212, 132, 74, 0.18);
+  --room-tile-selected-border: rgba(212, 132, 74, 0.5);
+  --room-tile-selected-hover: rgba(212, 132, 74, 0.26);
+  --room-tile-text: #ece6dc;
+  --room-tile-muted: #b5ada3;
+  --room-foot-strong: #e0d8ce;
+  --room-close: #9a9288;
+
+  --plan-bg: #1a1e26;
+  --grid-major: #404755;
+  --grid-minor: #2c323d;
+  --axis-x: #e07a6a;
+  --axis-y: #5cb8a4;
+  --wall-fill: #3d342c;
+  --wall-stroke: #2a231c;
+  --room-fill: rgba(56, 52, 46, 0.82);
+  --room-stroke: #6b6258;
+  --sel-fill: rgba(212, 132, 74, 0.22);
+  --sel-wall: #6b9fe8;
+  --sel-stroke: #d4844a;
+  --sel-member: #5cb8a4;
+  --member-fill: #5cb8a4;
+  --member-beam: #4aa392;
+  --stair-fill: rgba(212, 132, 74, 0.28);
+  --scene-3d-bg: #0f1419;
+  --scene-grid-a: #334155;
+  --scene-grid-b: #1e293b;
 }
 
 *,

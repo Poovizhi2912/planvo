@@ -56,8 +56,10 @@ export function LeftSidebar() {
   const setShowAxisGuides = useUiStore((s) => s.setShowAxisGuides)
   const showRoofOverhang = useUiStore((s) => s.showRoofOverhang)
   const setShowRoofOverhang = useUiStore((s) => s.setShowRoofOverhang)
+  const viewMode = useUiStore((s) => s.viewMode)
 
   const levelElementCount = useLevelElementCount(activeLevelId)
+  const showDraftingTools = viewMode !== '3d'
 
   return (
     <div className="atelier-left-cluster" aria-label="Scene and tools">
@@ -162,8 +164,8 @@ export function LeftSidebar() {
         </details>
       </aside>
 
-      <ToolPalette />
-      <RoomShapesPanel />
+      {showDraftingTools ? <ToolPalette /> : null}
+      {showDraftingTools ? <RoomShapesPanel /> : null}
     </div>
   )
 }
