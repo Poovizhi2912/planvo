@@ -43,12 +43,36 @@ function ClipPlaneSync({ enabled }: { enabled: boolean }) {
   return null
 }
 
+function cssVar(name: string, fallback: string): string {
+  const v = getComputedStyle(document.documentElement).getPropertyValue(name).trim()
+  return v || fallback
+}
+
+function SceneThemeSync() {
+  const theme = useUiStore((s) => s.theme)
+  const { scene } = useThree()
+  useLayoutEffect(() => {
+    scene.background = new THREE.Color(cssVar('--scene-3d-bg', '#e8edf4'))
+  }, [theme, scene])
+  return null
+}
+
 function NonInteractiveGrid() {
+  const theme = useUiStore((s) => s.theme)
   const ref = useRef<THREE.GridHelper>(null)
+  const gridA = cssVar('--scene-grid-a', '#b8c0cc')
+  const gridB = cssVar('--scene-grid-b', '#d4dae3')
   useLayoutEffect(() => {
     if (ref.current) setNonPickable(ref.current)
   }, [])
-  return <gridHelper ref={ref} args={[80, 80, '#334155', '#1e293b']} position={[0, 0, 0]} />
+  return (
+    <gridHelper
+      key={`${theme}-${gridA}-${gridB}`}
+      ref={ref}
+      args={[80, 80, gridA, gridB]}
+      position={[0, 0, 0]}
+    />
+  )
 }
 
 function WallMeshes({
@@ -200,7 +224,7 @@ function SceneContent() {
   return (
     <>
       <ClipPlaneSync enabled={clip.enabled} />
-      <color attach="background" args={['#0f1419']} />
+      <SceneThemeSync />
       <ambientLight intensity={0.55} />
       <directionalLight position={[12, 18, 8]} intensity={1.1} castShadow />
       <NonInteractiveGrid />
@@ -284,7 +308,7 @@ function SceneContent() {
                     onClick={onPick}
                   >
                     <boxGeometry args={[m.width, level.height, m.depth]} />
-                    <meshStandardMaterial color={sel ? 0x3b82f6 : 0x6b7280} metalness={0.35} />
+                    <meshStandardMaterial color={sel ? 0xf97316 : 0x0ea5e9} metalness={0.35} />
                   </mesh>
                 )
               }

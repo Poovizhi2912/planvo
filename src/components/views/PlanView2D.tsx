@@ -1173,12 +1173,10 @@ export function PlanView2D() {
 
   const draftStroke =
     planTool === 'room'
-      ? '#38bdf8'
+      ? 'var(--guide)'
       : planTool === 'beam'
         ? 'var(--member-beam)'
-        : planTool === 'measure'
-          ? '#8b4513'
-          : '#8b4513'
+        : 'var(--rust)'
 
   return (
     <div
@@ -1261,7 +1259,7 @@ export function PlanView2D() {
             pointerEvents="none"
             points={roof.points.map((p) => toScreen(p)).map((p) => `${p.x},${p.y}`).join(' ')}
             fill="none"
-            stroke="#b88a5a"
+            stroke="var(--muted)"
             strokeWidth={1}
             strokeDasharray="5 4"
           />
@@ -1441,7 +1439,7 @@ export function PlanView2D() {
             if (op.kind === 'door') {
               const symbol = buildDoorPlanSymbol(wall, op)
               if (!symbol) return null
-              const stroke = opSel ? '#3b82f6' : '#8b4513'
+              const stroke = opSel ? 'var(--sel-wall)' : 'var(--opening-door)'
               const hingeS = toScreen(symbol.hinge)
               const jambS = toScreen(symbol.jamb)
               const leafS = toScreen(symbol.leafEnd)
@@ -1452,7 +1450,7 @@ export function PlanView2D() {
                 <g key={op.id}>
                   <polygon
                     points={hitS.map((p) => `${p.x},${p.y}`).join(' ')}
-                    fill="rgba(139, 69, 19, 0.08)"
+                    fill="var(--sel-fill)"
                     stroke="none"
                     className="plan-opening-hit"
                     onPointerDown={(e) => {
@@ -1546,7 +1544,7 @@ export function PlanView2D() {
                 width={w}
                 height={h}
                 fill={sel ? 'var(--sel-member)' : 'var(--member-fill)'}
-                stroke={sel ? 'var(--sel-stroke)' : '#374151'}
+                stroke={sel ? 'var(--sel-member)' : 'var(--member-stroke)'}
                 onPointerDown={(e) => startMoveColumn(e, m.id, m.start)}
                 onClick={(e) => {
                   e.stopPropagation()
@@ -1585,7 +1583,7 @@ export function PlanView2D() {
               width={st.run * scale}
               height={st.width * scale}
               fill={sel ? 'var(--sel-fill)' : 'var(--stair-fill)'}
-              stroke={sel ? 'var(--sel-stroke)' : '#b45309'}
+              stroke={sel ? 'var(--sel-stroke)' : 'var(--rust)'}
               onPointerDown={(e) => startMoveStair(e, st.id, st.origin)}
               onClick={(e) => {
                 e.stopPropagation()
@@ -1646,14 +1644,14 @@ export function PlanView2D() {
                 .map((p) => toScreen(p))
                 .map((p) => `${p.x},${p.y}`)
                 .join(' ')}
-              fill="rgba(56, 189, 248, 0.15)"
-              stroke="#38bdf8"
+              fill="var(--sel-fill)"
+              stroke="var(--guide)"
               strokeWidth={2}
               strokeDasharray="4 3"
             />
             {roomPoints.map((p, i) => {
               const s = toScreen(p)
-              return <circle key={i} cx={s.x} cy={s.y} r={4} fill="#38bdf8" />
+              return <circle key={i} cx={s.x} cy={s.y} r={4} fill="var(--guide)" />
             })}
             {roomPoints.length >= 3 && wallCursor && (
               <line
@@ -1661,7 +1659,7 @@ export function PlanView2D() {
                 y1={toScreen(roomPoints[0]).y}
                 x2={toScreen(wallCursor).x}
                 y2={toScreen(wallCursor).y}
-                stroke="#38bdf8"
+                stroke="var(--guide)"
                 strokeWidth={1}
                 strokeDasharray="3 5"
                 opacity={0.55}
@@ -1735,7 +1733,7 @@ export function PlanView2D() {
               y1={toScreen(measurePts[0]).y}
               x2={toScreen(measurePts[1]).x}
               y2={toScreen(measurePts[1]).y}
-              stroke="#8b4513"
+              stroke="var(--rust)"
               strokeWidth={2}
             />
             <text

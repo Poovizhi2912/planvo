@@ -3,6 +3,7 @@ import { InlineEditableText } from '../ui/InlineEditableText'
 import { downloadJson } from '../../export/jsonExport'
 import { importFiles } from '../../import/importFiles'
 import { useSceneStore } from '../../store/sceneStore'
+import { ThemeToggle } from '../ui/ThemeToggle'
 import { useUiStore } from '../../store/uiStore'
 
 export function Toolbar() {
@@ -78,7 +79,8 @@ export function Toolbar() {
         </label>
       </div>
 
-      <div className="topbar-right" aria-label="Export">
+      <div className="topbar-right" aria-label="Project actions">
+        <ThemeToggle />
         <button
           type="button"
           className={document.units === 'meters' ? 'unit active' : 'unit'}

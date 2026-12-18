@@ -6,7 +6,6 @@ import { PlanView2D } from './components/views/PlanView2D'
 import { Scene3DView } from './components/views/Scene3D'
 import { useSceneStore } from './store/sceneStore'
 import { useUiStore } from './store/uiStore'
-import './App.css'
 
 function Viewport() {
   const viewMode = useUiStore((s) => s.viewMode)
